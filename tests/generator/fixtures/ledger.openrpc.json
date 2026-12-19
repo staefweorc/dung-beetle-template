@@ -9,16 +9,12 @@
 		{
 			"name": "ledger_getAccount",
 			"summary": "One account by its id.",
-			"params": [
-				{ "$ref": "#/components/contentDescriptors/AccountId" }
-			],
+			"params": [{ "$ref": "#/components/contentDescriptors/AccountId" }],
 			"result": {
 				"name": "account",
 				"schema": { "$ref": "#/components/schemas/Account" }
 			},
-			"errors": [
-				{ "$ref": "#/components/errors/NotFound" }
-			]
+			"errors": [{ "$ref": "#/components/errors/NotFound" }]
 		},
 		{
 			"name": "ledger_listTransfers",
@@ -49,23 +45,23 @@
 			"params": [
 				{ "name": "from_account", "required": true, "schema": { "type": "string" } },
 				{ "name": "to_account", "required": true, "schema": { "type": "string" } },
-				{ "name": "amount", "required": true, "schema": { "$ref": "#/components/schemas/Amount" } },
+				{
+					"name": "amount",
+					"required": true,
+					"schema": { "$ref": "#/components/schemas/Amount" }
+				},
 				{ "name": "memo", "deprecated": true, "schema": { "type": "string" } }
 			],
 			"result": {
 				"name": "transfer",
 				"schema": { "$ref": "#/components/schemas/Transfer" }
 			},
-			"errors": [
-				{ "code": 4001, "message": "Insufficient funds" }
-			]
+			"errors": [{ "code": 4001, "message": "Insufficient funds" }]
 		},
 		{
 			"name": "ledger_balanceChanged",
 			"summary": "Sent by the server, never answered.",
-			"params": [
-				{ "$ref": "#/components/contentDescriptors/AccountId" }
-			]
+			"params": [{ "$ref": "#/components/contentDescriptors/AccountId" }]
 		},
 		{
 			"name": "ping",

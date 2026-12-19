@@ -3,34 +3,25 @@
 // The `/openrpc` subpath. The errors are the same classes the root exports,
 // so `instanceof` works whichever entry point a consumer imported them from.
 
-export { RpcClient, RpcError } from "./src/rpc.js";
-export type { RpcCall, RpcClientOptions, RpcRequestOptions } from "./src/rpc.js";
 export type { Transport } from "./src/client.js";
 export { ApiError, DecodeError, HttpError, TransportError } from "./src/errors.js";
-
-export {
-	ledgerGetAccount,
-	ledgerListTransfers,
-	ledgerTransfer,
-} from "./src/methods/ledger.js";
-
 export type {
 	LedgerGetAccountParams,
 	LedgerListTransfersParams,
 	LedgerListTransfersResult,
 	LedgerTransferParams,
 } from "./src/methods/ledger.js";
-
 export {
-	ping,
-} from "./src/methods/methods.js";
-
-export type {
-	PingResult,
-} from "./src/methods/methods.js";
-
+	ledgerGetAccount,
+	ledgerListTransfers,
+	ledgerTransfer,
+} from "./src/methods/ledger.js";
+export type { PingResult } from "./src/methods/methods.js";
+export { ping } from "./src/methods/methods.js";
 export type {
 	Account,
 	Amount,
 	Transfer,
 } from "./src/methods/types.js";
+export type { RpcCall, RpcClientOptions, RpcRequestOptions } from "./src/rpc.js";
+export { RpcClient, RpcError } from "./src/rpc.js";

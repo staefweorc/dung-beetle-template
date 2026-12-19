@@ -77,8 +77,16 @@ export class RpcError extends ApiError {
 	/** `error.data`, the API's own detail, when it sent any. */
 	readonly data: unknown;
 
-	constructor(init: { method: string; url: string; code: number; message: string; data?: unknown }) {
-		super(`${init.method} at ${init.url} failed with JSON-RPC error ${init.code}: ${init.message}`);
+	constructor(init: {
+		method: string;
+		url: string;
+		code: number;
+		message: string;
+		data?: unknown;
+	}) {
+		super(
+			`${init.method} at ${init.url} failed with JSON-RPC error ${init.code}: ${init.message}`,
+		);
 		this.method = init.method;
 		this.url = init.url;
 		this.code = init.code;
@@ -102,8 +110,7 @@ export class RpcClient {
 
 	constructor(options: RpcClientOptions) {
 		this.#url = new URL(options.url.toString());
-		this.#transport =
-			options.transport ?? ((request): Promise<Response> => fetch(request));
+		this.#transport = options.transport ?? ((request): Promise<Response> => fetch(request));
 		this.#headers = new Headers(options.headers);
 	}
 
@@ -115,7 +122,10 @@ export class RpcClient {
 	 * @throws {RpcError} If the response carried a JSON-RPC error object.
 	 * @throws {DecodeError} If the body was not a JSON-RPC response to this call.
 	 */
-	async request<TResult>(call: RpcCall<TResult>, options: RpcRequestOptions = {}): Promise<TResult> {
+	async request<TResult>(
+		call: RpcCall<TResult>,
+		options: RpcRequestOptions = {},
+	): Promise<TResult> {
 		const url = this.#url.toString();
 		const id = this.#nextId++;
 		const headers = new Headers(this.#headers);
@@ -171,10 +181,12 @@ export class RpcClient {
 
 		const answer = envelope as Record<string, unknown>;
 		if (answer["jsonrpc"] !== "2.0") {
-			throw refuse("the body does not say `\"jsonrpc\": \"2.0\"`");
+			throw refuse('the body does not say `"jsonrpc": "2.0"`');
 		}
 		if (answer["id"] !== id) {
-			throw refuse(`the response id ${JSON.stringify(answer["id"])} does not match the request id ${id}`);
+			throw refuse(
+				`the response id ${JSON.stringify(answer["id"])} does not match the request id ${id}`,
+			);
 		}
 
 		if ("error" in answer) {
@@ -185,9 +197,15 @@ export class RpcClient {
 				typeof (error as Record<string, unknown>)["code"] !== "number" ||
 				typeof (error as Record<string, unknown>)["message"] !== "string"
 			) {
-				throw refuse("`error` is not an object with a numeric `code` and a string `message`");
+				throw refuse(
+					"`error` is not an object with a numeric `code` and a string `message`",
+				);
 			}
-			const { code, message, data } = error as { code: number; message: string; data?: unknown };
+			const { code, message, data } = error as {
+				code: number;
+				message: string;
+				data?: unknown;
+			};
 			throw new RpcError({ method: call.method, url, code, message, data });
 		}
 		if (!("result" in answer)) {

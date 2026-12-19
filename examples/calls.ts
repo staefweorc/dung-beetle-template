@@ -7,10 +7,10 @@ import { createConnectTransport, createGrpcTransport } from "@connectrpc/connect
 
 import { ApiClient } from "./src/client.js";
 import { HttpError } from "./src/errors.js";
+import { ElizaService } from "./src/grpc/connectrpc/eliza/v1/eliza_pb.js";
+import { blockNumber, chainId, getBalance } from "./src/methods/eth.js";
 import { getPackage, searchPackages } from "./src/resources/rpc.js";
 import { RpcClient, RpcError } from "./src/rpc.js";
-import { blockNumber, chainId, getBalance } from "./src/methods/eth.js";
-import { ElizaService } from "./src/grpc/connectrpc/eliza/v1/eliza_pb.js";
 
 function check(condition: unknown, message: string): asserts condition {
 	if (!condition) throw new Error(message);
@@ -22,11 +22,15 @@ export async function run(log: (line: string) => void): Promise<void> {
 
 	const found = await aur.request(searchPackages("neovim", { by: "name" }));
 	check((found.resultcount ?? 0) > 0, "AUR search for neovim found nothing");
-	log(`openapi  searchPackages("neovim")   ${found.resultcount} results, first ${found.results?.[0]?.Name}`);
+	log(
+		`openapi  searchPackages("neovim")   ${found.resultcount} results, first ${found.results?.[0]?.Name}`,
+	);
 
 	const yay = await aur.request(getPackage("yay"));
 	check(yay.results?.[0]?.Name === "yay", "AUR info for yay returned something else");
-	log(`openapi  getPackage("yay")          ${yay.results[0].Version}, ${yay.results[0].NumVotes} votes`);
+	log(
+		`openapi  getPackage("yay")          ${yay.results[0].Version}, ${yay.results[0].NumVotes} votes`,
+	);
 
 	// OpenRPC. Params go positionally, in the order the document lists them.
 	const node = new RpcClient({ url: "https://ethereum-rpc.publicnode.com" });
@@ -45,7 +49,10 @@ export async function run(log: (line: string) => void): Promise<void> {
 		await node.request(getBalance({ address: "0xnot-an-address", block: "latest" }));
 		throw new Error("a malformed address was accepted");
 	} catch (error) {
-		check(error instanceof RpcError || error instanceof HttpError, `unexpected ${String(error)}`);
+		check(
+			error instanceof RpcError || error instanceof HttpError,
+			`unexpected ${String(error)}`,
+		);
 		log(`openrpc  getBalance("0xnot-…")      refused: ${error.constructor.name}`);
 	}
 

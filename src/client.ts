@@ -59,8 +59,7 @@ export class ApiClient {
 
 	constructor(options: ApiClientOptions) {
 		this.#baseUrl = new URL(options.baseUrl.toString());
-		this.#transport =
-			options.transport ?? ((request): Promise<Response> => fetch(request));
+		this.#transport = options.transport ?? ((request): Promise<Response> => fetch(request));
 		this.#headers = new Headers(options.headers);
 	}
 
@@ -76,7 +75,7 @@ export class ApiClient {
 	 */
 	async request<TResult>(
 		operation: Operation<TResult>,
-		options: RequestOptions = {}
+		options: RequestOptions = {},
 	): Promise<TResult> {
 		const url = buildUrl(this.#baseUrl, operation.path, operation.query);
 		const headers = new Headers(this.#headers);

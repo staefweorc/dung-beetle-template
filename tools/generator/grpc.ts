@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -39,8 +39,16 @@ const require = createRequire(import.meta.url);
  * @throws {SpecError} If `protos` is not a directory or `buf` refuses the files.
  * @throws {PlanError} If two files export the same name, which one barrel cannot hold.
  */
-export async function generateProtos(protos: string, label: string): Promise<readonly ProtoModule[]> {
-	if (!(await stat(protos).then((entry) => entry.isDirectory(), () => false))) {
+export async function generateProtos(
+	protos: string,
+	label: string,
+): Promise<readonly ProtoModule[]> {
+	if (
+		!(await stat(protos).then(
+			(entry) => entry.isDirectory(),
+			() => false,
+		))
+	) {
 		throw new SpecError(`${label} is not a directory of .proto files.`, { spec: label });
 	}
 
@@ -50,7 +58,10 @@ export async function generateProtos(protos: string, label: string): Promise<rea
 			version: "v2",
 			plugins: [
 				{
-					local: [process.execPath, require.resolve("@bufbuild/protoc-gen-es/bin/protoc-gen-es")],
+					local: [
+						process.execPath,
+						require.resolve("@bufbuild/protoc-gen-es/bin/protoc-gen-es"),
+					],
 					out,
 					opt: ["target=ts", "import_extension=js"],
 				},
@@ -58,12 +69,20 @@ export async function generateProtos(protos: string, label: string): Promise<rea
 		};
 		const buf = spawnSync(
 			process.execPath,
-			[require.resolve("@bufbuild/buf/bin/buf"), "generate", protos, "--template", JSON.stringify(template)],
-			{ encoding: "utf8" }
+			[
+				require.resolve("@bufbuild/buf/bin/buf"),
+				"generate",
+				protos,
+				"--template",
+				JSON.stringify(template),
+			],
+			{ encoding: "utf8" },
 		);
 		if (buf.status !== 0) {
 			const reason = `${buf.stderr ?? ""}${buf.error?.message ?? ""}`.trim();
-			throw new SpecError(`buf could not generate from ${label}:\n${reason}`, { spec: label });
+			throw new SpecError(`buf could not generate from ${label}:\n${reason}`, {
+				spec: label,
+			});
 		}
 
 		const files = (await walk(out)).sort(compare);
@@ -77,10 +96,14 @@ export async function generateProtos(protos: string, label: string): Promise<rea
 				return {
 					path: posix(relative(out, file)),
 					source: `// ${BANNER_MARK} from ${label} through protoc-gen-es. Do not edit.\n${source}`,
-					values: [...source.matchAll(/^export (?:const|enum) (\w+)/gmu)].map((match) => match[1] ?? ""),
-					types: [...source.matchAll(/^export type (\w+)/gmu)].map((match) => match[1] ?? ""),
+					values: [...source.matchAll(/^export (?:const|enum) (\w+)/gmu)].map(
+						(match) => match[1] ?? "",
+					),
+					types: [...source.matchAll(/^export type (\w+)/gmu)].map(
+						(match) => match[1] ?? "",
+					),
 				};
-			})
+			}),
 		);
 
 		const owner = new Map<string, string>();
@@ -101,7 +124,7 @@ export async function generateProtos(protos: string, label: string): Promise<rea
 					"The grpc subpath exports every generated name from one module, and these clash:",
 					...clashes,
 					"Rename one of the messages, or keep the packages in separate builds.",
-				].join("\n")
+				].join("\n"),
 			);
 		}
 
@@ -115,8 +138,10 @@ async function walk(directory: string): Promise<string[]> {
 	const entries = await readdir(directory, { withFileTypes: true });
 	const nested = await Promise.all(
 		entries.map((entry) =>
-			entry.isDirectory() ? walk(join(directory, entry.name)) : Promise.resolve([join(directory, entry.name)])
-		)
+			entry.isDirectory()
+				? walk(join(directory, entry.name))
+				: Promise.resolve([join(directory, entry.name)]),
+		),
 	);
 
 	return nested.flat();

@@ -7,6 +7,13 @@
 // One resolver behind both means the emitted types and this model cannot
 // disagree about what a `$ref` points at.
 
+import type {
+	NormalizedProblem,
+	Oas3Definition,
+	Oas3PathItem,
+	OasRef,
+	Referenced,
+} from "@redocly/openapi-core";
 import {
 	BaseResolver,
 	bundle,
@@ -17,16 +24,8 @@ import {
 	SpecVersion,
 	unescapePointer,
 } from "@redocly/openapi-core";
-import type {
-	NormalizedProblem,
-	Oas3Definition,
-	Oas3PathItem,
-	OasRef,
-	Referenced,
-} from "@redocly/openapi-core";
 
 import type { HttpMethod } from "../../src/operation.js";
-import { byKey } from "./order.js";
 import type {
 	NormalizedDocument,
 	ParameterStyle,
@@ -38,6 +37,7 @@ import type {
 	SpecSecurityScheme,
 	SpecServer,
 } from "./model.js";
+import { byKey } from "./order.js";
 
 /** One thing wrong with a document, as `@redocly/openapi-core` reported it. */
 export interface SpecProblem {
@@ -241,10 +241,7 @@ type OpenApiDocument = Oas3Definition & {
 // rest are reached through the ones it does export.
 type PathItem = Oas3PathItem;
 type OperationObject = NonNullable<PathItem["get"]>;
-type ParameterObject = Exclude<
-	NonNullable<OperationObject["parameters"]>[number],
-	OasRef
->;
+type ParameterObject = Exclude<NonNullable<OperationObject["parameters"]>[number], OasRef>;
 type RequestBodyObject = Exclude<NonNullable<OperationObject["requestBody"]>, OasRef>;
 type ResponseObject = NonNullable<OperationObject["responses"][string]>;
 type ContentMap = NonNullable<ResponseObject["content"]>;
@@ -287,7 +284,7 @@ function openApi3(spec: string, parsed: unknown): OpenApiDocument {
 	if (version !== SpecVersion.OAS3_0 && version !== SpecVersion.OAS3_1) {
 		throw new SpecError(
 			`${spec} is ${version}, and this generator reads OpenAPI 3.0 and 3.1. Convert the document to OpenAPI 3 first.`,
-			{ spec }
+			{ spec },
 		);
 	}
 
@@ -320,7 +317,7 @@ function toServer(server: ServerObject): SpecServer {
 function serverUrl(server: ServerObject): string {
 	const substituted = server.url.replace(
 		/\{([^{}]+)\}/gu,
-		(placeholder, name: string) => server.variables?.[name]?.default ?? placeholder
+		(placeholder, name: string) => server.variables?.[name]?.default ?? placeholder,
 	);
 
 	let url: URL;
@@ -343,58 +340,61 @@ function serverUrl(server: ServerObject): string {
 function toSecuritySchemes(loaded: LoadedSpec): readonly SpecSecurityScheme[] {
 	const schemes = loaded.document.components?.securitySchemes ?? {};
 
-	return byKey(schemes)
-		.map(([name, scheme]) =>
-			toSecurityScheme(loaded, name, resolveRef<SecuritySchemeObject>(loaded, scheme))
-		);
+	return byKey(schemes).map(([name, scheme]) =>
+		toSecurityScheme(loaded, name, resolveRef<SecuritySchemeObject>(loaded, scheme)),
+	);
 }
 
 function toSecurityScheme(
 	loaded: LoadedSpec,
 	name: string,
-	scheme: SecuritySchemeObject
+	scheme: SecuritySchemeObject,
 ): SpecSecurityScheme {
 	const shared = { name, description: scheme.description };
 
 	switch (scheme.type) {
-	case "http":
-		return {
-			...shared,
-			kind: "http",
-			scheme: declared(loaded, scheme.scheme, `scheme on security scheme ${name}`).toLowerCase(),
-			bearerFormat: scheme.bearerFormat,
-		};
-	case "apiKey":
-		return {
-			...shared,
-			kind: "apiKey",
-			in: declared(loaded, scheme.in, `in on security scheme ${name}`),
-			parameterName: declared(loaded, scheme.name, `name on security scheme ${name}`),
-		};
-	case "oauth2":
-		return {
-			...shared,
-			kind: "oauth2",
-			flows: toOAuthFlows(declared(loaded, scheme.flows, `flows on security scheme ${name}`)),
-		};
-	case "openIdConnect":
-		return {
-			...shared,
-			kind: "openIdConnect",
-			discoveryUrl: declared(
-				loaded,
-				scheme.openIdConnectUrl,
-				`openIdConnectUrl on security scheme ${name}`
-			),
-		};
-	case "mutualTLS":
-		return { ...shared, kind: "mutualTLS" };
+		case "http":
+			return {
+				...shared,
+				kind: "http",
+				scheme: declared(
+					loaded,
+					scheme.scheme,
+					`scheme on security scheme ${name}`,
+				).toLowerCase(),
+				bearerFormat: scheme.bearerFormat,
+			};
+		case "apiKey":
+			return {
+				...shared,
+				kind: "apiKey",
+				in: declared(loaded, scheme.in, `in on security scheme ${name}`),
+				parameterName: declared(loaded, scheme.name, `name on security scheme ${name}`),
+			};
+		case "oauth2":
+			return {
+				...shared,
+				kind: "oauth2",
+				flows: toOAuthFlows(
+					declared(loaded, scheme.flows, `flows on security scheme ${name}`),
+				),
+			};
+		case "openIdConnect":
+			return {
+				...shared,
+				kind: "openIdConnect",
+				discoveryUrl: declared(
+					loaded,
+					scheme.openIdConnectUrl,
+					`openIdConnectUrl on security scheme ${name}`,
+				),
+			};
+		case "mutualTLS":
+			return { ...shared, kind: "mutualTLS" };
 	}
 }
 
-function toOAuthFlows(
-	flows: SecuritySchemeObject["flows"]
-): SpecOAuth2Scheme["flows"] {
+function toOAuthFlows(flows: SecuritySchemeObject["flows"]): SpecOAuth2Scheme["flows"] {
 	const { implicit, password, clientCredentials, authorizationCode } = flows;
 
 	return [
@@ -414,7 +414,7 @@ function toOperations(loaded: LoadedSpec): readonly SpecOperation[] {
 		if (item.trace) {
 			throw new SpecError(
 				`TRACE ${path} in ${loaded.ref} cannot be wrapped, because the runtime's HttpMethod has no TRACE. Remove it from the document or write that endpoint by hand.`,
-				{ spec: loaded.ref }
+				{ spec: loaded.ref },
 			);
 		}
 
@@ -434,7 +434,7 @@ function toOperation(
 	path: string,
 	method: HttpMethod,
 	item: PathItem,
-	operation: OperationObject
+	operation: OperationObject,
 ): SpecOperation {
 	const declaredParameters = mergeParameters(loaded, item, operation);
 	const inLocation = (location: string): readonly SpecParameter[] =>
@@ -453,7 +453,7 @@ function toOperation(
 		pathParameters: toPathParameters(loaded, path, method, declaredParameters),
 		queryParameters: inLocation("query"),
 		headerParameters: inLocation("header").filter(
-			(parameter) => !IGNORED_HEADERS.has(parameter.name.toLowerCase())
+			(parameter) => !IGNORED_HEADERS.has(parameter.name.toLowerCase()),
 		),
 		cookieParameters: inLocation("cookie"),
 		requestBody: toRequestBody(loaded, operation),
@@ -478,7 +478,7 @@ const IGNORED_HEADERS = new Set(["accept", "content-type", "authorization"]);
 function mergeParameters(
 	loaded: LoadedSpec,
 	item: PathItem,
-	operation: OperationObject
+	operation: OperationObject,
 ): ReadonlyMap<string, ParameterObject> {
 	const merged = new Map<string, ParameterObject>();
 
@@ -496,7 +496,7 @@ function toPathParameters(
 	loaded: LoadedSpec,
 	path: string,
 	method: HttpMethod,
-	declaredParameters: ReadonlyMap<string, ParameterObject>
+	declaredParameters: ReadonlyMap<string, ParameterObject>,
 ): readonly SpecParameter[] {
 	return [...path.matchAll(PATH_PARAMETER)].map((match) => {
 		const name = match[0].slice(1, -1);
@@ -505,7 +505,7 @@ function toPathParameters(
 		if (!parameter) {
 			throw new SpecError(
 				`${method} ${path} in ${loaded.ref} takes a path parameter {${name}} that it never declares, so its type is unknown.`,
-				{ spec: loaded.ref }
+				{ spec: loaded.ref },
 			);
 		}
 
@@ -525,7 +525,7 @@ function toParameter(parameter: ParameterObject): SpecParameter {
 		description: parameter.description,
 		componentSchema: componentSchemaName(parameterSchema(parameter)),
 		style,
-		explode: parameter.explode ?? (style === "form"),
+		explode: parameter.explode ?? style === "form",
 	};
 }
 
@@ -545,7 +545,7 @@ function parameterSchema(parameter: ParameterObject): SchemaSlot | undefined {
 
 function toRequestBody(
 	loaded: LoadedSpec,
-	operation: OperationObject
+	operation: OperationObject,
 ): SpecRequestBody | undefined {
 	if (!operation.requestBody) {
 		return undefined;
@@ -568,10 +568,7 @@ function toRequestBody(
 
 const SUCCESS_STATUS = /^2(\d\d|xx)$/iu;
 
-function toSuccesses(
-	loaded: LoadedSpec,
-	operation: OperationObject
-): readonly SpecResponse[] {
+function toSuccesses(loaded: LoadedSpec, operation: OperationObject): readonly SpecResponse[] {
 	return Object.entries(operation.responses)
 		.filter(([status]) => SUCCESS_STATUS.test(status))
 		.sort(([left], [right]) => statusOrder(left) - statusOrder(right))
@@ -600,7 +597,7 @@ function statusOrder(status: string): number {
  * An endpoint offering several is wrapped for one of them.
  */
 function selectMediaType(
-	content: ContentMap
+	content: ContentMap,
 ): { contentType: string; media: MediaTypeObject } | undefined {
 	const offered = Object.entries(content).map(([contentType, media]) => ({
 		contentType,
@@ -612,7 +609,7 @@ function selectMediaType(
 	}
 
 	return offered.reduce((best, entry) =>
-		mediaTypeRank(entry.contentType) < mediaTypeRank(best.contentType) ? entry : best
+		mediaTypeRank(entry.contentType) < mediaTypeRank(best.contentType) ? entry : best,
 	);
 }
 
@@ -666,7 +663,7 @@ function resolveRef<T>(loaded: LoadedSpec, node: Referenced<T>): T {
 		if (!pointer.startsWith("#/")) {
 			throw new SpecError(
 				`${loaded.ref} still references ${pointer} after bundling, which this generator cannot follow.`,
-				{ spec: loaded.ref }
+				{ spec: loaded.ref },
 			);
 		}
 		if (followed.has(pointer)) {
@@ -680,15 +677,17 @@ function resolveRef<T>(loaded: LoadedSpec, node: Referenced<T>): T {
 			.slice(2)
 			.split("/")
 			.reduce<unknown>(
-				(node, segment) =>
-					isRecord(node) ? node[unescapePointer(segment)] : undefined,
-				loaded.document
+				(node, segment) => (isRecord(node) ? node[unescapePointer(segment)] : undefined),
+				loaded.document,
 			);
 
 		if (target === undefined) {
-			throw new SpecError(`${loaded.ref} references ${pointer}, which is not in the document.`, {
-				spec: loaded.ref,
-			});
+			throw new SpecError(
+				`${loaded.ref} references ${pointer}, which is not in the document.`,
+				{
+					spec: loaded.ref,
+				},
+			);
 		}
 
 		current = target as Referenced<T>;

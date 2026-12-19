@@ -1,9 +1,4 @@
-import type {
-	NormalizedDocument,
-	SpecOperation,
-	SpecParameter,
-	SpecResponse,
-} from "./model.js";
+import type { NormalizedDocument, SpecOperation, SpecParameter, SpecResponse } from "./model.js";
 import { functionName, moduleName, typeName } from "./names.js";
 import { compare } from "./order.js";
 
@@ -139,7 +134,7 @@ export function plan(document: NormalizedDocument, options: PlanOptions = {}): P
 				qualifiers,
 				collisions,
 				holders,
-			})
+			}),
 		);
 
 		modules.push({
@@ -170,9 +165,12 @@ export function plan(document: NormalizedDocument, options: PlanOptions = {}): P
  */
 function collisionMessage(collisions: readonly Collision[]): string {
 	const counted =
-		collisions.length === 1 ? "1 endpoint wants a name" : `${collisions.length} endpoints want names`;
+		collisions.length === 1
+			? "1 endpoint wants a name"
+			: `${collisions.length} endpoints want names`;
 	const listed = collisions.map(
-		(collision) => `  ${collision.signature} wants ${collision.wanted}, held by ${collision.held}`
+		(collision) =>
+			`  ${collision.signature} wants ${collision.wanted}, held by ${collision.held}`,
 	);
 	const block = [
 		"names: {",
@@ -234,12 +232,12 @@ interface SchemaOwner {
 function schemaOwners(
 	grouped: ReadonlyMap<string, readonly SpecOperation[]>,
 	taken: Set<string>,
-	holders: Map<string, string>
+	holders: Map<string, string>,
 ): ReadonlyMap<string, SchemaOwner> {
 	const owners = new Map<string, SchemaOwner>();
 
 	for (const [module, operations] of [...grouped].sort(([left], [right]) =>
-		compare(left, right)
+		compare(left, right),
 	)) {
 		for (const operation of operations) {
 			for (const component of componentsOf(operation)) {
@@ -281,10 +279,7 @@ function heldBy(context: OperationContext, name: string): string {
 	return context.holders.get(name) ?? "another generated name";
 }
 
-function planOperation(
-	operation: SpecOperation,
-	context: OperationContext
-): PlannedOperation {
+function planOperation(operation: SpecOperation, context: OperationContext): PlannedOperation {
 	const signature = `${operation.method} ${operation.path}`;
 	const wanted =
 		context.options.names?.[signature] ??
@@ -302,10 +297,10 @@ function planOperation(
 	context.holders.set(chosen, signature);
 
 	const contentResponses = operation.successes.filter(
-		(response) => response.contentType !== undefined
+		(response) => response.contentType !== undefined,
 	);
 	const emptyResponses = operation.successes.filter(
-		(response) => response.contentType === undefined
+		(response) => response.contentType === undefined,
 	);
 
 	return {
@@ -328,7 +323,7 @@ function planOperation(
 function bodyType(
 	operation: SpecOperation,
 	chosen: string,
-	context: OperationContext
+	context: OperationContext,
 ): PlannedOperation["bodyType"] {
 	const body = operation.requestBody;
 
@@ -348,7 +343,7 @@ function resultType(
 	contentResponses: readonly SpecResponse[],
 	emptyResponses: readonly SpecResponse[],
 	chosen: string,
-	context: OperationContext
+	context: OperationContext,
 ): PlannedOperation["resultType"] {
 	// A document that declares no 2xx response at all still describes an
 	// endpoint that answers something. GitHub has 8 of these, all 302.
@@ -360,7 +355,7 @@ function resultType(
 	}
 
 	const components = contentResponses.map(
-		(response) => response.componentSchema && use(response.componentSchema, context)
+		(response) => response.componentSchema && use(response.componentSchema, context),
 	);
 	const single = components.length === 1 && emptyResponses.length === 0;
 
@@ -405,16 +400,16 @@ export type QuerySerialisation =
  */
 export function serialisationOf(parameter: SpecParameter): QuerySerialisation {
 	switch (parameter.style) {
-	case "form":
-		return parameter.explode ? { kind: "repeat" } : { kind: "joined", separator: "," };
-	case "spaceDelimited":
-		return parameter.explode ? { kind: "repeat" } : { kind: "joined", separator: " " };
-	case "pipeDelimited":
-		return parameter.explode ? { kind: "repeat" } : { kind: "joined", separator: "|" };
-	case "deepObject":
-		return { kind: "deepObject" };
-	default:
-		return { kind: "unsupported" };
+		case "form":
+			return parameter.explode ? { kind: "repeat" } : { kind: "joined", separator: "," };
+		case "spaceDelimited":
+			return parameter.explode ? { kind: "repeat" } : { kind: "joined", separator: " " };
+		case "pipeDelimited":
+			return parameter.explode ? { kind: "repeat" } : { kind: "joined", separator: "|" };
+		case "deepObject":
+			return { kind: "deepObject" };
+		default:
+			return { kind: "unsupported" };
 	}
 }
 

@@ -6,7 +6,7 @@ import { SpecError, type SpecHeader } from "./document.js";
 import { BANNER_MARK } from "./emit.js";
 import { parameterName, typeName } from "./names.js";
 import { compare } from "./order.js";
-import { PlanError, type Collision } from "./plan.js";
+import { type Collision, PlanError } from "./plan.js";
 
 // An OpenRPC document turned into one module per method namespace. The schema
 // types go through `openapi-typescript` like the OpenAPI ones do: OpenRPC
@@ -79,13 +79,16 @@ export interface RpcDocument {
  */
 export async function loadRpc(
 	spec: string,
-	options: { readonly headers?: readonly SpecHeader[] } = {}
+	options: { readonly headers?: readonly SpecHeader[] } = {},
 ): Promise<RpcDocument> {
 	let text: string;
 	try {
 		if (/^https?:/iu.test(spec)) {
 			const response = await fetch(spec, {
-				headers: (options.headers ?? []).map((header): [string, string] => [header.name, header.value]),
+				headers: (options.headers ?? []).map((header): [string, string] => [
+					header.name,
+					header.value,
+				]),
 			});
 			if (!response.ok) {
 				throw new Error(`HTTP ${response.status}`);
@@ -96,14 +99,20 @@ export async function loadRpc(
 		}
 	} catch (cause) {
 		const reason = cause instanceof Error ? cause.message : String(cause);
-		throw new SpecError(`Could not read an OpenRPC document from ${spec}: ${reason}`, { spec, cause });
+		throw new SpecError(`Could not read an OpenRPC document from ${spec}: ${reason}`, {
+			spec,
+			cause,
+		});
 	}
 
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(text);
 	} catch (cause) {
-		throw new SpecError(`${spec} is not JSON, which an OpenRPC document has to be.`, { spec, cause });
+		throw new SpecError(`${spec} is not JSON, which an OpenRPC document has to be.`, {
+			spec,
+			cause,
+		});
 	}
 
 	return normalize(spec, parsed);
@@ -118,33 +127,52 @@ function normalize(spec: string, document: unknown): RpcDocument {
 		return fail("the document", "is not an object.");
 	}
 	if (typeof document["openrpc"] !== "string" || !/^1\.\d+\.\d+$/u.test(document["openrpc"])) {
-		return fail("`openrpc`", "must name a 1.x version, such as \"1.3.2\".");
+		return fail("`openrpc`", 'must name a 1.x version, such as "1.3.2".');
 	}
 
 	const info = document["info"];
-	if (!isObject(info) || typeof info["title"] !== "string" || typeof info["version"] !== "string") {
+	if (
+		!isObject(info) ||
+		typeof info["title"] !== "string" ||
+		typeof info["version"] !== "string"
+	) {
 		return fail("`info`", "must have a string `title` and `version`.");
 	}
 
 	const components = isObject(document["components"]) ? document["components"] : {};
 	const schemas = isObject(components["schemas"]) ? components["schemas"] : {};
-	const descriptors = isObject(components["contentDescriptors"]) ? components["contentDescriptors"] : {};
+	const descriptors = isObject(components["contentDescriptors"])
+		? components["contentDescriptors"]
+		: {};
 
-	const resolve = (where: string, value: unknown, kind: "contentDescriptors" | "errors"): unknown => {
+	const resolve = (
+		where: string,
+		value: unknown,
+		kind: "contentDescriptors" | "errors",
+	): unknown => {
 		if (!isObject(value) || typeof value["$ref"] !== "string") {
 			return value;
 		}
 		const prefix = `#/components/${kind}/`;
 		const ref = value["$ref"];
-		const table = kind === "errors" ? (isObject(components["errors"]) ? components["errors"] : {}) : descriptors;
-		const target = ref.startsWith(prefix) ? table[decodeRef(ref.slice(prefix.length))] : undefined;
+		const table =
+			kind === "errors"
+				? isObject(components["errors"])
+					? components["errors"]
+					: {}
+				: descriptors;
+		const target = ref.startsWith(prefix)
+			? table[decodeRef(ref.slice(prefix.length))]
+			: undefined;
 
 		return target ?? fail(where, `refers to ${ref}, which this document does not declare.`);
 	};
 
 	const checkRefs = (where: string, value: unknown): void => {
 		if (Array.isArray(value)) {
-			value.forEach((item, index) => checkRefs(`${where}[${index}]`, item));
+			for (const [index, item] of value.entries()) {
+				checkRefs(`${where}[${index}]`, item);
+			}
 			return;
 		}
 		if (!isObject(value)) {
@@ -154,7 +182,10 @@ function normalize(spec: string, document: unknown): RpcDocument {
 		if (typeof ref === "string") {
 			const prefix = "#/components/schemas/";
 			if (!ref.startsWith(prefix) || !(decodeRef(ref.slice(prefix.length)) in schemas)) {
-				fail(where, `refers to ${ref}; only \`#/components/schemas/\` entries this document declares are followed.`);
+				fail(
+					where,
+					`refers to ${ref}; only \`#/components/schemas/\` entries this document declares are followed.`,
+				);
 			}
 		}
 		for (const [key, child] of Object.entries(value)) {
@@ -173,7 +204,9 @@ function normalize(spec: string, document: unknown): RpcDocument {
 		const schema = value["schema"];
 		checkRefs(`${where}.schema`, schema);
 		const component =
-			isObject(schema) && Object.keys(schema).length === 1 && typeof schema["$ref"] === "string"
+			isObject(schema) &&
+			Object.keys(schema).length === 1 &&
+			typeof schema["$ref"] === "string"
 				? decodeRef(schema["$ref"].slice("#/components/schemas/".length))
 				: undefined;
 
@@ -200,10 +233,13 @@ function normalize(spec: string, document: unknown): RpcDocument {
 	const notifications: string[] = [];
 	const seen = new Set<string>();
 
-	document["methods"].forEach((raw: unknown, index) => {
+	for (const [index, raw] of (document["methods"] as unknown[]).entries()) {
 		const where = `methods[${index}]`;
 		if (!isObject(raw) || typeof raw["name"] !== "string" || raw["name"].length === 0) {
-			return fail(where, "must be a method with a `name`. References to methods are not followed.");
+			return fail(
+				where,
+				"must be a method with a `name`. References to methods are not followed.",
+			);
 		}
 		const name = raw["name"];
 		if (seen.has(name)) {
@@ -214,40 +250,60 @@ function normalize(spec: string, document: unknown): RpcDocument {
 		if (!Array.isArray(raw["params"])) {
 			return fail(`${where} (${name})`, "must have a `params` array.");
 		}
-		const params = raw["params"].map((param: unknown, at) => descriptor(`${where}.params[${at}]`, param));
+		const params = raw["params"].map((param: unknown, at) =>
+			descriptor(`${where}.params[${at}]`, param),
+		);
 
 		const names = new Set<string>();
 		let optional = false;
 		for (const param of params) {
 			if (names.has(param.name)) {
-				return fail(`${where} (${name})`, `has two params named ${JSON.stringify(param.name)}.`);
+				return fail(
+					`${where} (${name})`,
+					`has two params named ${JSON.stringify(param.name)}.`,
+				);
 			}
 			names.add(param.name);
 			// The specification requires this for by-position, and a client
 			// cannot send a required param at a position after an absent one.
 			if (param.required && optional) {
-				return fail(`${where} (${name})`, `lists the required param ${JSON.stringify(param.name)} after an optional one.`);
+				return fail(
+					`${where} (${name})`,
+					`lists the required param ${JSON.stringify(param.name)} after an optional one.`,
+				);
 			}
 			optional ||= !param.required;
 		}
 
 		const structure = raw["paramStructure"] ?? "either";
 		if (structure !== "by-name" && structure !== "by-position" && structure !== "either") {
-			return fail(`${where} (${name})`, "has a `paramStructure` that is not by-name, by-position or either.");
+			return fail(
+				`${where} (${name})`,
+				"has a `paramStructure` that is not by-name, by-position or either.",
+			);
 		}
 
 		if (raw["result"] === undefined) {
 			notifications.push(name);
-			return;
+			continue;
 		}
 
-		const errors = (Array.isArray(raw["errors"]) ? raw["errors"] : []).map((error: unknown, at) => {
-			const value = resolve(`${where}.errors[${at}]`, error, "errors");
-			if (!isObject(value) || typeof value["code"] !== "number" || typeof value["message"] !== "string") {
-				return fail(`${where}.errors[${at}]`, "must have a numeric `code` and a string `message`.");
-			}
-			return { code: value["code"], message: value["message"] };
-		});
+		const errors = (Array.isArray(raw["errors"]) ? raw["errors"] : []).map(
+			(error: unknown, at) => {
+				const value = resolve(`${where}.errors[${at}]`, error, "errors");
+				if (
+					!isObject(value) ||
+					typeof value["code"] !== "number" ||
+					typeof value["message"] !== "string"
+				) {
+					return fail(
+						`${where}.errors[${at}]`,
+						"must have a numeric `code` and a string `message`.",
+					);
+				}
+				return { code: value["code"], message: value["message"] };
+			},
+		);
 
 		methods.push({
 			name,
@@ -259,7 +315,7 @@ function normalize(spec: string, document: unknown): RpcDocument {
 			result: descriptor(`${where}.result`, raw["result"]),
 			errors,
 		});
-	});
+	}
 
 	return {
 		title: info["title"],
@@ -323,13 +379,15 @@ export function rpcModuleName(method: string): string {
 
 export function planRpc(
 	document: RpcDocument,
-	options: { readonly names?: Readonly<Record<string, string>> } = {}
+	options: { readonly names?: Readonly<Record<string, string>> } = {},
 ): RpcPlan {
 	const known = new Set(document.methods.map((method) => method.name));
-	const stray = Object.keys(options.names ?? {}).filter((key) => !known.has(key)).sort(compare);
+	const stray = Object.keys(options.names ?? {})
+		.filter((key) => !known.has(key))
+		.sort(compare);
 	if (stray.length > 0) {
 		throw new PlanError(
-			`\`openrpc.names\` renames methods the document does not have: ${stray.map((key) => JSON.stringify(key)).join(", ")}.`
+			`\`openrpc.names\` renames methods the document does not have: ${stray.map((key) => JSON.stringify(key)).join(", ")}.`,
 		);
 	}
 
@@ -348,7 +406,11 @@ export function planRpc(
 		.sort(compare)
 		.map((component) => ({ name: typeName(component), component }));
 	for (const schema of schemas) {
-		claim(schema.name, `components.schemas.${schema.component}`, `components.schemas.${schema.component}`);
+		claim(
+			schema.name,
+			`components.schemas.${schema.component}`,
+			`components.schemas.${schema.component}`,
+		);
 	}
 
 	const grouped = new Map<string, PlannedMethod[]>();
@@ -359,7 +421,10 @@ export function planRpc(
 			spec: method,
 			name,
 			paramsType: method.params.length > 0 ? `${pascal}Params` : undefined,
-			resultType: method.result.component === undefined ? `${pascal}Result` : typeName(method.result.component),
+			resultType:
+				method.result.component === undefined
+					? `${pascal}Result`
+					: typeName(method.result.component),
 		};
 
 		claim(name, method.name, method.name);
@@ -376,7 +441,8 @@ export function planRpc(
 
 	if (collisions.length > 0) {
 		const lines = collisions.map(
-			(collision) => `  ${collision.signature} wants ${collision.wanted}, which ${collision.held} already has`
+			(collision) =>
+				`  ${collision.signature} wants ${collision.wanted}, which ${collision.held} already has`,
 		);
 		throw new PlanError(
 			[
@@ -384,7 +450,7 @@ export function planRpc(
 				...lines,
 				"Rename the method under `openrpc.names` in the config, keyed by its method name.",
 			].join("\n"),
-			collisions
+			collisions,
 		);
 	}
 
@@ -398,7 +464,11 @@ export function planRpc(
 // Emitting.
 
 /** Key under the synthetic `components.schemas` an inline schema is typed through. */
-function inlineKey(method: RpcMethod, descriptor: RpcDescriptor, role: "params" | "result"): string {
+function inlineKey(
+	method: RpcMethod,
+	descriptor: RpcDescriptor,
+	role: "params" | "result",
+): string {
 	return role === "result" ? `${method.name}:result` : `${method.name}:params:${descriptor.name}`;
 }
 
@@ -427,7 +497,7 @@ export async function emitRpcSchema(document: RpcDocument, spec: string): Promis
 			paths: {},
 			components: { schemas },
 		} as OpenAPI3,
-		{ immutable: true }
+		{ immutable: true },
 	);
 
 	return [
@@ -452,16 +522,24 @@ function banner(spec: string): string {
 export function emitRpcTypes(plan: RpcPlan, spec: string): string {
 	const aliases = plan.schemas.map(
 		(schema) =>
-			`/** \`components.schemas.${schema.component}\` as the document declares it. */\nexport type ${schema.name} = components["schemas"][${JSON.stringify(schema.component)}];`
+			`/** \`components.schemas.${schema.component}\` as the document declares it. */\nexport type ${schema.name} = components["schemas"][${JSON.stringify(schema.component)}];`,
 	);
 
-	return [banner(spec), "import type { components } from \"../rpc-schema.js\";", ...aliases].join("\n\n") + "\n";
+	return (
+		[banner(spec), 'import type { components } from "../rpc-schema.js";', ...aliases].join(
+			"\n\n",
+		) + "\n"
+	);
 }
 
 /** The source of one method module. */
 export function emitRpcModule(module: RpcModule, spec: string): string {
 	const used = new Set<string>();
-	const typeOf = (method: RpcMethod, descriptor: RpcDescriptor, role: "params" | "result"): string => {
+	const typeOf = (
+		method: RpcMethod,
+		descriptor: RpcDescriptor,
+		role: "params" | "result",
+	): string => {
 		if (descriptor.component !== undefined) {
 			const name = typeName(descriptor.component);
 			used.add(name);
@@ -471,15 +549,19 @@ export function emitRpcModule(module: RpcModule, spec: string): string {
 	};
 
 	const blocks = module.methods.map((planned) => emitMethod(planned, typeOf));
-	const inline = blocks.some((block) => block.includes("components[\"schemas\"]"));
-	const runtime = module.methods.some((planned) => !planned.spec.byName && planned.spec.params.length > 0)
-		? "import { positional, type RpcCall } from \"../rpc.js\";"
-		: "import type { RpcCall } from \"../rpc.js\";";
+	const inline = blocks.some((block) => block.includes('components["schemas"]'));
+	const runtime = module.methods.some(
+		(planned) => !planned.spec.byName && planned.spec.params.length > 0,
+	)
+		? 'import { positional, type RpcCall } from "../rpc.js";'
+		: 'import type { RpcCall } from "../rpc.js";';
 
 	const imports = [
 		runtime,
-		inline ? "import type { components } from \"../rpc-schema.js\";" : undefined,
-		used.size > 0 ? `import type { ${[...used].sort(compare).join(", ")} } from "./types.js";` : undefined,
+		inline ? 'import type { components } from "../rpc-schema.js";' : undefined,
+		used.size > 0
+			? `import type { ${[...used].sort(compare).join(", ")} } from "./types.js";`
+			: undefined,
 	].filter((line) => line !== undefined);
 
 	return `${[banner(spec), imports.join("\n"), ...blocks].join("\n\n")}\n`;
@@ -487,14 +569,18 @@ export function emitRpcModule(module: RpcModule, spec: string): string {
 
 function emitMethod(
 	planned: PlannedMethod,
-	typeOf: (method: RpcMethod, descriptor: RpcDescriptor, role: "params" | "result") => string
+	typeOf: (method: RpcMethod, descriptor: RpcDescriptor, role: "params" | "result") => string,
 ): string {
 	const { spec } = planned;
 	const blocks: string[] = [];
 
 	if (planned.paramsType !== undefined) {
 		const properties = spec.params.map((param, index) => {
-			const doc = [param.summary, param.description, param.deprecated ? "@deprecated" : undefined]
+			const doc = [
+				param.summary,
+				param.description,
+				param.deprecated ? "@deprecated" : undefined,
+			]
 				.filter((part) => part !== undefined)
 				.join("\n\n");
 			const spacing = doc.length > 0 && index > 0 ? "\n" : "";
@@ -503,28 +589,39 @@ function emitMethod(
 			return `${spacing}${documentation}\treadonly ${parameterName(param.name)}${optional}: ${typeOf(spec, param, "params")};`;
 		});
 		blocks.push(
-			[`/** Params accepted by {@link ${planned.name}}. */`, `export interface ${planned.paramsType} {`, ...properties, "}"].join("\n")
+			[
+				`/** Params accepted by {@link ${planned.name}}. */`,
+				`export interface ${planned.paramsType} {`,
+				...properties,
+				"}",
+			].join("\n"),
 		);
 	}
 
 	const result = typeOf(spec, spec.result, "result");
 	if (spec.result.component === undefined) {
-		blocks.push(`/** What {@link ${planned.name}} resolves to. */\nexport type ${planned.resultType} = ${result};`);
+		blocks.push(
+			`/** What {@link ${planned.name}} resolves to. */\nexport type ${planned.resultType} = ${result};`,
+		);
 	}
 
 	const required = spec.params.some((param) => param.required);
 	const argument =
-		planned.paramsType === undefined ? "" : `params: ${planned.paramsType}${required ? "" : " = {}"}`;
+		planned.paramsType === undefined
+			? ""
+			: `params: ${planned.paramsType}${required ? "" : " = {}"}`;
 	const values = spec.params.map((param) => `params.${parameterName(param.name)}`);
 	const params =
 		spec.params.length === 0
 			? undefined
 			: spec.byName
 				? [
-					"\t\tparams: {",
-					...spec.params.map((param, index) => `\t\t\t${propertyKey(param.name)}: ${values[index]},`),
-					"\t\t},",
-				].join("\n")
+						"\t\tparams: {",
+						...spec.params.map(
+							(param, index) => `\t\t\t${propertyKey(param.name)}: ${values[index]},`,
+						),
+						"\t\t},",
+					].join("\n")
 				: `\t\tparams: positional([${values.join(", ")}]),`;
 
 	const doc = [
@@ -548,7 +645,7 @@ function emitMethod(
 			"}",
 		]
 			.filter((line) => line !== undefined)
-			.join("\n")
+			.join("\n"),
 	);
 
 	return blocks.join("\n\n");
@@ -563,7 +660,11 @@ function comment(text: string, indent: string): string {
 	if (lines.length === 1) {
 		return `${indent}/** ${lines[0]} */`;
 	}
-	return [`${indent}/**`, ...lines.map((line) => (line.length > 0 ? `${indent} * ${line}` : `${indent} *`)), `${indent} */`].join("\n");
+	return [
+		`${indent}/**`,
+		...lines.map((line) => (line.length > 0 ? `${indent} * ${line}` : `${indent} *`)),
+		`${indent} */`,
+	].join("\n");
 }
 
 /** Every value and type a plan exports, for the barrel and the surface test. */

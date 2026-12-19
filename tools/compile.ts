@@ -32,9 +32,7 @@ export interface Compilation {
  * The project is built with the DOM lib rather than `@types/node`, so this also
  * checks that generated code compiles for a consumer building for the browser.
  */
-export async function compileGenerated(
-	files: ReadonlyMap<string, string>
-): Promise<Compilation> {
+export async function compileGenerated(files: ReadonlyMap<string, string>): Promise<Compilation> {
 	const directory = await mkdtemp(join(tmpdir(), "dung-beetle-"));
 
 	try {
@@ -63,7 +61,7 @@ export async function compileGenerated(
 		await writeFile(
 			join(directory, "package.json"),
 			JSON.stringify({ name: "generated", type: "module" }),
-			"utf8"
+			"utf8",
 		);
 		await writeFile(
 			join(directory, "tsconfig.json"),
@@ -82,10 +80,14 @@ export async function compileGenerated(
 				},
 				include: ["src/**/*.ts"],
 			}),
-			"utf8"
+			"utf8",
 		);
 
-		const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
+		const tsc = join(
+			dirname(createRequire(import.meta.url).resolve("typescript7/package.json")),
+			"bin",
+			"tsc",
+		);
 		const compiled = spawnSync(process.execPath, [tsc, "--project", directory], {
 			encoding: "utf8",
 			maxBuffer: 64 * 1024 * 1024,

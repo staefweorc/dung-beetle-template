@@ -1,0 +1,52 @@
+{
+	// .jsonc on purpose: Biome treats a comment in biome.json as a parse error and
+	// silently falls back to defaults.
+	"$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+	"files": {
+		"includes": [
+			"**",
+			"!**/dist",
+			"!**/docs",
+			"!**/node_modules",
+			"!assets",
+			// openapi-typescript's and protoc-gen-es's output, written in their
+			// generators' style and never edited by hand.
+			"!src/schema.ts",
+			"!src/rpc-schema.ts",
+			"!src/grpc",
+			"!examples/.generated",
+			"!**/*.md",
+			"!**/*.yml",
+			"!**/*.yaml"
+		]
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab",
+		"indentWidth": 4,
+		"lineEnding": "lf",
+		"lineWidth": 100
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"suspicious": { "noConsole": "error" },
+			"style": { "useConst": "error" }
+		}
+	},
+	"overrides": [
+		{
+			// The generator writes these and a test compares the checked-in copy with
+			// what it writes today, so they are linted but never reformatted.
+			"includes": ["src/resources/**", "src/methods/**"],
+			"formatter": { "enabled": false },
+			"assist": { "enabled": false }
+		}
+	],
+	"javascript": {
+		"formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all" }
+	},
+	"json": { "formatter": { "indentStyle": "tab" } }
+}

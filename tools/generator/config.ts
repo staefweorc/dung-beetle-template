@@ -112,7 +112,7 @@ const SECTIONS = {
 
 type Protocol = keyof typeof SECTIONS;
 
-const EXAMPLE = "`export default { openapi: { spec: \"./openapi.yaml\" } };`";
+const EXAMPLE = '`export default { openapi: { spec: "./openapi.yaml" } };`';
 
 /**
  * Checks a config object key by key. A misspelled key is refused rather than
@@ -126,17 +126,20 @@ export function validate(path: string, config: unknown): GeneratorConfig {
 
 	for (const key of Object.keys(config)) {
 		if (!(key in SECTIONS)) {
-			const hint = key === "spec" ? " `spec` now sits inside a protocol, as `openapi: { spec }`." : "";
+			const hint =
+				key === "spec" ? " `spec` now sits inside a protocol, as `openapi: { spec }`." : "";
 			throw new ConfigError(
-				`\`${key}\` in ${path} is not a configuration key. The keys are ${list(Object.keys(SECTIONS))}.${hint}`
+				`\`${key}\` in ${path} is not a configuration key. The keys are ${list(Object.keys(SECTIONS))}.${hint}`,
 			);
 		}
 	}
 
-	const present = (Object.keys(SECTIONS) as Protocol[]).filter((key) => config[key] !== undefined);
+	const present = (Object.keys(SECTIONS) as Protocol[]).filter(
+		(key) => config[key] !== undefined,
+	);
 	if (present.length === 0) {
 		throw new ConfigError(
-			`${path} configures no protocol. Add at least one of ${list(Object.keys(SECTIONS))}, such as ${EXAMPLE}.`
+			`${path} configures no protocol. Add at least one of ${list(Object.keys(SECTIONS))}, such as ${EXAMPLE}.`,
 		);
 	}
 
@@ -149,7 +152,7 @@ export function validate(path: string, config: unknown): GeneratorConfig {
 		for (const key of Object.keys(section)) {
 			if (!allowed.includes(key)) {
 				throw new ConfigError(
-					`\`${protocol}.${key}\` in ${path} is not a configuration key. The keys of \`${protocol}\` are ${list(allowed)}.`
+					`\`${protocol}.${key}\` in ${path} is not a configuration key. The keys of \`${protocol}\` are ${list(allowed)}.`,
 				);
 			}
 		}
@@ -157,7 +160,7 @@ export function validate(path: string, config: unknown): GeneratorConfig {
 		const value = section[required];
 		if (typeof value !== "string" || value.length === 0) {
 			throw new ConfigError(
-				`\`${protocol}.${required}\` in ${path} must be ${protocol === "grpc" ? "a directory" : "a path or a URL"}.`
+				`\`${protocol}.${required}\` in ${path} must be ${protocol === "grpc" ? "a directory" : "a path or a URL"}.`,
 			);
 		}
 		if (section["names"] !== undefined) {
@@ -178,7 +181,7 @@ function names(path: string, protocol: Protocol, value: unknown): void {
 	for (const [key, name] of Object.entries(value)) {
 		if (typeof name !== "string" || !/^[A-Za-z_$][\w$]*$/u.test(name)) {
 			throw new ConfigError(
-				`\`${protocol}.names[${JSON.stringify(key)}]\` in ${path} must be a JavaScript identifier, not ${JSON.stringify(name)}.`
+				`\`${protocol}.names[${JSON.stringify(key)}]\` in ${path} must be a JavaScript identifier, not ${JSON.stringify(name)}.`,
 			);
 		}
 	}
@@ -190,15 +193,21 @@ function headers(path: string, protocol: Protocol, value: unknown): void {
 		throw new ConfigError(`${where} must be an array of \`{ name, value }\`.`);
 	}
 	for (const header of value) {
-		if (!isObject(header) || typeof header["name"] !== "string" || typeof header["value"] !== "string") {
-			throw new ConfigError(`${where} must be an array of \`{ name, value }\`, each a string.`);
+		if (
+			!isObject(header) ||
+			typeof header["name"] !== "string" ||
+			typeof header["value"] !== "string"
+		) {
+			throw new ConfigError(
+				`${where} must be an array of \`{ name, value }\`, each a string.`,
+			);
 		}
 		// An OpenRPC document is one file, fetched once, and its references are
 		// never followed out of it, so there is nothing for a glob to choose
 		// between. Accepting one would suggest it narrowed something.
 		if (protocol === "openrpc" && header["matches"] !== undefined) {
 			throw new ConfigError(
-				`${where} sets \`matches\`, which only OpenAPI uses. An OpenRPC document is fetched from one URL, so every header goes to it.`
+				`${where} sets \`matches\`, which only OpenAPI uses. An OpenRPC document is fetched from one URL, so every header goes to it.`,
 			);
 		}
 	}
@@ -233,7 +242,7 @@ export interface ResolvedConfig {
  */
 export async function resolveConfig(
 	path: string,
-	spec: string | undefined
+	spec: string | undefined,
 ): Promise<ResolvedConfig> {
 	if (spec !== undefined && !(await exists(path))) {
 		return { config: { openapi: { spec } }, fromFile: false };
@@ -245,7 +254,7 @@ export async function resolveConfig(
 	}
 	if (config.openapi === undefined) {
 		throw new ConfigError(
-			`--spec replaces \`openapi.spec\`, and ${path} configures no \`openapi\`.`
+			`--spec replaces \`openapi.spec\`, and ${path} configures no \`openapi\`.`,
 		);
 	}
 

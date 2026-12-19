@@ -30,14 +30,14 @@ export function deepObject(name: string, value: unknown): QueryParams {
 	if (Array.isArray(value)) {
 		return Object.assign(
 			{},
-			...value.map((item, index) => deepObject(`${name}[${index}]`, item))
+			...value.map((item, index) => deepObject(`${name}[${index}]`, item)),
 		) as QueryParams;
 	}
 
 	if (typeof value === "object") {
 		return Object.assign(
 			{},
-			...Object.entries(value).map(([key, nested]) => deepObject(`${name}[${key}]`, nested))
+			...Object.entries(value).map(([key, nested]) => deepObject(`${name}[${key}]`, nested)),
 		) as QueryParams;
 	}
 

@@ -1,8 +1,9 @@
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import type { Dirent } from "node:fs";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { ConfigError, resolveConfig, type GeneratorConfig } from "./config.js";
+import { ConfigError, type GeneratorConfig, resolveConfig } from "./config.js";
 import { load, SpecError } from "./document.js";
 import { BANNER_MARK, emitModule } from "./emit.js";
 import { generateProtos } from "./grpc.js";
@@ -15,7 +16,7 @@ import {
 	rpcExports,
 } from "./openrpc.js";
 import { compare } from "./order.js";
-import { plan, PlanError } from "./plan.js";
+import { PlanError, plan } from "./plan.js";
 import { emitSchema } from "./schema.js";
 import {
 	exportList,
@@ -31,7 +32,7 @@ import {
 // and the exit code is the part a script reads: 0 wrote or would write, 1 the
 // document or the configuration was refused, 2 the command line was wrong.
 
-const HELP = `Usage: npm run generate -- [options]
+const HELP = `Usage: bun run generate -- [options]
 
 Writes the client for every protocol dungbeetle.config.ts configures:
 OpenAPI, OpenRPC and gRPC. A protocol the configuration leaves out has its
@@ -70,19 +71,23 @@ function report(line: string): void {
 	process.stderr.write(`${line}\n`);
 }
 
+function parseCli(argv: readonly string[]) {
+	return parseArgs({
+		args: [...argv],
+		options: {
+			config: { type: "string", default: "dungbeetle.config.ts" },
+			spec: { type: "string" },
+			"dry-run": { type: "boolean", default: false },
+			help: { type: "boolean", default: false },
+		},
+		strict: true,
+	}).values;
+}
+
 async function main(argv: readonly string[]): Promise<number> {
-	let options;
+	let options: ReturnType<typeof parseCli>;
 	try {
-		({ values: options } = parseArgs({
-			args: [...argv],
-			options: {
-				config: { type: "string", default: "dungbeetle.config.ts" },
-				spec: { type: "string" },
-				"dry-run": { type: "boolean", default: false },
-				help: { type: "boolean", default: false },
-			},
-			strict: true,
-		}));
+		options = parseCli(argv);
 	} catch (cause) {
 		report(cause instanceof Error ? cause.message : String(cause));
 		report(HELP);
@@ -104,7 +109,11 @@ async function main(argv: readonly string[]): Promise<number> {
 		await generate(resolve(options.config), options["dry-run"], options.spec);
 		return 0;
 	} catch (error) {
-		if (error instanceof SpecError || error instanceof PlanError || error instanceof ConfigError) {
+		if (
+			error instanceof SpecError ||
+			error instanceof PlanError ||
+			error instanceof ConfigError
+		) {
 			report(error.message);
 			return 1;
 		}
@@ -115,14 +124,14 @@ async function main(argv: readonly string[]): Promise<number> {
 async function generate(
 	configPath: string,
 	dryRun: boolean,
-	override: string | undefined
+	override: string | undefined,
 ): Promise<void> {
 	const { config, fromFile } = await resolveConfig(configPath, override);
 	const root = dirname(configPath);
 
 	if (!fromFile) {
 		report(
-			`no ${basename(configPath)}, so --spec is the whole configuration and no name overrides apply`
+			`no ${basename(configPath)}, so --spec is the whole configuration and no name overrides apply`,
 		);
 	}
 
@@ -149,7 +158,7 @@ async function generate(
 		const { spec } = config.openapi;
 		const { model, bundled } = await load(
 			locate(spec, override === undefined ? root : process.cwd()),
-			{ headers: config.openapi.specHeaders }
+			{ headers: config.openapi.specHeaders },
 		);
 		planned = plan(model, { names: config.openapi.names });
 		files.set(SCHEMA, await emitSchema(bundled, spec));
@@ -160,7 +169,7 @@ async function generate(
 					spec,
 					runtimeImport: config.openapi.runtimeImport,
 					schemaImport: config.openapi.schemaImport,
-				})
+				}),
 			);
 		}
 		directories.push(RESOURCES);
@@ -182,15 +191,23 @@ async function generate(
 		files.set(
 			RPC_ENTRY,
 			rpcEntry(spec, [
-				...rpcPlan.modules.map((module): Entry => ({
-					from: `./${posix(METHODS)}/${module.name}.js`,
-					values: rpcExports({ modules: [module], schemas: [] }).values,
-					types: rpcExports({ modules: [module], schemas: [] }).types,
-				})),
+				...rpcPlan.modules.map(
+					(module): Entry => ({
+						from: `./${posix(METHODS)}/${module.name}.js`,
+						values: rpcExports({ modules: [module], schemas: [] }).values,
+						types: rpcExports({ modules: [module], schemas: [] }).types,
+					}),
+				),
 				...(rpcPlan.schemas.length > 0
-					? [{ from: `./${posix(METHODS)}/types.js`, values: [], types: rpcPlan.schemas.map((schema) => schema.name) }]
+					? [
+							{
+								from: `./${posix(METHODS)}/types.js`,
+								values: [],
+								types: rpcPlan.schemas.map((schema) => schema.name),
+							},
+						]
 					: []),
-			])
+			]),
 		);
 		files.set(RPC_SURFACE, rpcSurface(spec, manifest?.name ?? "", exported.values));
 		directories.push(METHODS);
@@ -211,16 +228,22 @@ async function generate(
 			GRPC_ENTRY,
 			grpcEntry(
 				protos,
-				modules.map((module): Entry => ({
-					from: `./${posix(PROTOS)}/${module.path.replace(/\.ts$/u, ".js")}`,
-					values: [...module.values].sort(compare),
-					types: [...module.types].sort(compare),
-				}))
-			)
+				modules.map(
+					(module): Entry => ({
+						from: `./${posix(PROTOS)}/${module.path.replace(/\.ts$/u, ".js")}`,
+						values: [...module.values].sort(compare),
+						types: [...module.types].sort(compare),
+					}),
+				),
+			),
 		);
 		files.set(
 			GRPC_SURFACE,
-			grpcSurface(protos, manifest?.name ?? "", modules.flatMap((module) => module.values).sort(compare))
+			grpcSurface(
+				protos,
+				manifest?.name ?? "",
+				modules.flatMap((module) => module.values).sort(compare),
+			),
 		);
 		directories.push(PROTOS);
 	}
@@ -233,7 +256,7 @@ async function generate(
 
 		if (existing !== undefined && !existing.includes(BANNER_MARK)) {
 			throw new PlanError(
-				`${posix(file)} exists and was not written by this generator. Move it aside or rename what would be written there before generating again.`
+				`${posix(file)} exists and was not written by this generator. Move it aside or rename what would be written there before generating again.`,
 			);
 		}
 		if (existing === content) {
@@ -252,7 +275,7 @@ async function generate(
 		files,
 		[RESOURCES, METHODS, PROTOS],
 		[SCHEMA, RPC_SCHEMA, RPC_ENTRY, RPC_SURFACE, GRPC_ENTRY, GRPC_SURFACE],
-		dryRun
+		dryRun,
 	);
 	if (manifest === undefined) {
 		report("package.json is missing, so its exports were skipped");
@@ -282,7 +305,7 @@ async function readManifest(root: string, config: GeneratorConfig): Promise<Mani
 	if (source === undefined) {
 		if (config.openrpc !== undefined || config.grpc !== undefined) {
 			throw new ConfigError(
-				`There is no package.json in ${root}, and the openrpc and grpc subpaths are published through its \`exports\`.`
+				`There is no package.json in ${root}, and the openrpc and grpc subpaths are published through its \`exports\`.`,
 			);
 		}
 		return undefined;
@@ -294,7 +317,11 @@ async function readManifest(root: string, config: GeneratorConfig): Promise<Mani
 	} catch (cause) {
 		throw new ConfigError(`package.json in ${root} is not valid JSON.`, { cause });
 	}
-	if (typeof json !== "object" || json === null || typeof (json as { name?: unknown }).name !== "string") {
+	if (
+		typeof json !== "object" ||
+		json === null ||
+		typeof (json as { name?: unknown }).name !== "string"
+	) {
 		throw new ConfigError(`package.json in ${root} has no \`name\`.`);
 	}
 
@@ -313,12 +340,12 @@ function checkDependencies(config: GeneratorConfig, manifest: Manifest): void {
 
 	if (config.grpc !== undefined && !has) {
 		throw new ConfigError(
-			`\`grpc\` is configured, and the code it generates imports ${PROTOBUF}, which package.json does not list under dependencies. Run \`npm install ${PROTOBUF}@^2\`.`
+			`\`grpc\` is configured, and the code it generates imports ${PROTOBUF}, which package.json does not list under dependencies. Run \`bun add ${PROTOBUF}@^2\`.`,
 		);
 	}
 	if (config.grpc === undefined && has) {
 		throw new ConfigError(
-			`package.json depends on ${PROTOBUF}, and \`grpc\` is not configured, so every consumer would install it for nothing. Run \`npm uninstall ${PROTOBUF}\`.`
+			`package.json depends on ${PROTOBUF}, and \`grpc\` is not configured, so every consumer would install it for nothing. Run \`bun remove ${PROTOBUF}\`.`,
 		);
 	}
 }
@@ -329,11 +356,13 @@ async function updateManifest(
 	manifest: Manifest,
 	config: GeneratorConfig,
 	dryRun: boolean,
-	written: string
+	written: string,
 ): Promise<void> {
 	const current = manifest.json["exports"];
 	const exports: Record<string, unknown> =
-		typeof current === "object" && current !== null ? { ...(current as Record<string, unknown>) } : {};
+		typeof current === "object" && current !== null
+			? { ...(current as Record<string, unknown>) }
+			: {};
 
 	const subpaths: readonly [string, string, boolean][] = [
 		["./openrpc", "openrpc", config.openrpc !== undefined],
@@ -367,8 +396,12 @@ interface Entry {
 function exportBlocks(entries: readonly Entry[]): string {
 	return entries
 		.flatMap((entry) => [
-			entry.values.length > 0 ? exportList("export", entry.values, `"${entry.from}"`) : undefined,
-			entry.types.length > 0 ? exportList("export type", entry.types, `"${entry.from}"`) : undefined,
+			entry.values.length > 0
+				? exportList("export", entry.values, `"${entry.from}"`)
+				: undefined,
+			entry.types.length > 0
+				? exportList("export type", entry.types, `"${entry.from}"`)
+				: undefined,
 		])
 		.filter((block) => block !== undefined)
 		.join("\n\n");
@@ -381,10 +414,10 @@ function rpcEntry(spec: string, entries: readonly Entry[]): string {
 		"// The `/openrpc` subpath. The errors are the same classes the root exports,",
 		"// so `instanceof` works whichever entry point a consumer imported them from.",
 		"",
-		"export { RpcClient, RpcError } from \"./src/rpc.js\";",
-		"export type { RpcCall, RpcClientOptions, RpcRequestOptions } from \"./src/rpc.js\";",
-		"export type { Transport } from \"./src/client.js\";",
-		"export { ApiError, DecodeError, HttpError, TransportError } from \"./src/errors.js\";",
+		'export { RpcClient, RpcError } from "./src/rpc.js";',
+		'export type { RpcCall, RpcClientOptions, RpcRequestOptions } from "./src/rpc.js";',
+		'export type { Transport } from "./src/client.js";',
+		'export { ApiError, DecodeError, HttpError, TransportError } from "./src/errors.js";',
 		"",
 		exportBlocks(entries),
 		"",
@@ -404,7 +437,14 @@ function grpcEntry(protos: string, entries: readonly Entry[]): string {
 	].join("\n");
 }
 
-const RUNTIME_SURFACE = ["ApiError", "DecodeError", "HttpError", "RpcClient", "RpcError", "TransportError"];
+const RUNTIME_SURFACE = [
+	"ApiError",
+	"DecodeError",
+	"HttpError",
+	"RpcClient",
+	"RpcError",
+	"TransportError",
+];
 
 function rpcSurface(spec: string, name: string, values: readonly string[]): string {
 	const surface = [...RUNTIME_SURFACE, ...values].sort(compare);
@@ -415,8 +455,8 @@ function rpcSurface(spec: string, name: string, values: readonly string[]): stri
 		"// Imports the `/openrpc` subpath through the package's own name, so the",
 		"// exports map in package.json is what gets tested, not a path into dist/.",
 		"",
-		"import assert from \"node:assert/strict\";",
-		"import { test } from \"node:test\";",
+		'import assert from "node:assert/strict";',
+		'import { test } from "node:test";',
 		"",
 		`import * as rpc from "${name}/openrpc";`,
 		"",
@@ -424,27 +464,27 @@ function rpcSurface(spec: string, name: string, values: readonly string[]): stri
 		...surface.map((value) => `\t${JSON.stringify(value)},`),
 		"];",
 		"",
-		"test(\"the built openrpc entry point exports exactly the generated surface\", () => {",
+		'test("the built openrpc entry point exports exactly the generated surface", () => {',
 		"\tassert.deepEqual(Object.keys(rpc).sort(), surface);",
 		"});",
 		"",
-		"test(\"a call works through the built openrpc entry point\", async () => {",
+		'test("a call works through the built openrpc entry point", async () => {',
 		"\tconst client = new rpc.RpcClient({",
-		"\t\turl: \"https://rpc.example.com\",",
+		'\t\turl: "https://rpc.example.com",',
 		"\t\ttransport: async (request) => {",
 		"\t\t\tconst { id } = await request.json();",
-		"\t\t\treturn Response.json({ jsonrpc: \"2.0\", id, result: 1 });",
+		'\t\t\treturn Response.json({ jsonrpc: "2.0", id, result: 1 });',
 		"\t\t},",
 		"\t});",
 		"",
-		"\tassert.equal(await client.request({ method: \"anything\" }), 1);",
+		'\tassert.equal(await client.request({ method: "anything" }), 1);',
 		"});",
 		"",
-		"test(\"errors from the openrpc entry point are the root's classes\", async () => {",
-		"\tconst root = await import(\"../../dist/index.js\");",
+		'test("errors from the openrpc entry point are the root\'s classes", async () => {',
+		'\tconst root = await import("../../dist/index.js");',
 		"",
 		"\tassert.equal(rpc.HttpError, root.HttpError);",
-		"\tassert.ok(new rpc.RpcError({ method: \"m\", url: \"u\", code: 1, message: \"x\" }) instanceof root.ApiError);",
+		'\tassert.ok(new rpc.RpcError({ method: "m", url: "u", code: 1, message: "x" }) instanceof root.ApiError);',
 		"});",
 		"",
 	].join("\n");
@@ -457,8 +497,8 @@ function grpcSurface(protos: string, name: string, values: readonly string[]): s
 		"// Imports the `/grpc` subpath through the package's own name, so the",
 		"// exports map in package.json is what gets tested, not a path into dist/.",
 		"",
-		"import assert from \"node:assert/strict\";",
-		"import { test } from \"node:test\";",
+		'import assert from "node:assert/strict";',
+		'import { test } from "node:test";',
 		"",
 		`import * as grpc from "${name}/grpc";`,
 		"",
@@ -466,7 +506,7 @@ function grpcSurface(protos: string, name: string, values: readonly string[]): s
 		...values.map((value) => `\t${JSON.stringify(value)},`),
 		"];",
 		"",
-		"test(\"the built grpc entry point exports exactly the generated surface\", () => {",
+		'test("the built grpc entry point exports exactly the generated surface", () => {',
 		"\tassert.deepEqual(Object.keys(grpc).sort(), surface);",
 		"});",
 		"",
@@ -483,7 +523,7 @@ async function removeStale(
 	files: ReadonlyMap<string, string>,
 	directories: readonly string[],
 	singles: readonly string[],
-	dryRun: boolean
+	dryRun: boolean,
 ): Promise<void> {
 	const candidates = [
 		...singles,
@@ -503,14 +543,14 @@ async function removeStale(
 			await rm(join(root, file));
 		}
 		report(
-			`${posix(file)} ${dryRun ? "would be removed" : "removed"}, the configuration no longer produces it`
+			`${posix(file)} ${dryRun ? "would be removed" : "removed"}, the configuration no longer produces it`,
 		);
 	}
 }
 
 /** Every file under `directory`, relative to `root`, or none if it does not exist. */
 async function walk(root: string, directory: string): Promise<string[]> {
-	let entries;
+	let entries: Dirent[];
 	try {
 		entries = await readdir(join(root, directory), { withFileTypes: true });
 	} catch {
@@ -521,8 +561,8 @@ async function walk(root: string, directory: string): Promise<string[]> {
 		entries.map((entry) =>
 			entry.isDirectory()
 				? walk(root, join(directory, entry.name))
-				: Promise.resolve([join(directory, entry.name)])
-		)
+				: Promise.resolve([join(directory, entry.name)]),
+		),
 	);
 
 	return nested.flat();
@@ -532,7 +572,7 @@ async function updateRegions(
 	root: string,
 	planned: ReturnType<typeof plan>,
 	dryRun: boolean,
-	written: string
+	written: string,
 ): Promise<void> {
 	const surfacePath = join(root, SURFACE);
 	const before = previousValues((await read(surfacePath)) ?? "");
@@ -575,7 +615,7 @@ async function updateRegions(
 
 	if (awkward.length > 0) {
 		report(
-			`${awkward.length} query parameters are serialised in a way this client does not build; each generated function names its own.`
+			`${awkward.length} query parameters are serialised in a way this client does not build; each generated function names its own.`,
 		);
 	}
 }

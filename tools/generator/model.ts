@@ -120,13 +120,7 @@ export interface SpecParameter {
 
 /** Serialization styles OpenAPI defines for parameters. */
 export type ParameterStyle =
-	| "matrix"
-	| "label"
-	| "form"
-	| "simple"
-	| "spaceDelimited"
-	| "pipeDelimited"
-	| "deepObject";
+	"matrix" | "label" | "form" | "simple" | "spaceDelimited" | "pipeDelimited" | "deepObject";
 
 /** The one media type of a request body the generated function sends. */
 export interface SpecRequestBody {
@@ -231,11 +225,7 @@ export interface SpecMutualTlsScheme extends SpecSecuritySchemeBase {
 
 /** Where to go to get a token, as documentation. Fetching one is the consumer's business. */
 export interface SpecOAuthFlow {
-	readonly kind:
-		| "implicit"
-		| "password"
-		| "clientCredentials"
-		| "authorizationCode";
+	readonly kind: "implicit" | "password" | "clientCredentials" | "authorizationCode";
 
 	readonly authorizationUrl?: string;
 	readonly tokenUrl?: string;

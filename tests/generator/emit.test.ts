@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { compileGenerated } from "../../tools/compile.js";
 import { load } from "../../tools/generator/document.js";
 import { emitModule } from "../../tools/generator/emit.js";
-import { plan, PlanError } from "../../tools/generator/plan.js";
+import { PlanError, plan } from "../../tools/generator/plan.js";
 import { emitSchema } from "../../tools/generator/schema.js";
 
 const root = dirname(dirname(import.meta.dirname));
@@ -40,7 +40,7 @@ async function checkedIn(...path: readonly string[]): Promise<string> {
 }
 
 test("the checked-in modules are what the generator writes today", async () => {
-	// The template ships generated output, so `tsc` and `eslint` check it on
+	// The template ships generated output, so `tsc` and Biome check it on
 	// every run. That only means something while it matches the document.
 	const written = await emit("users.yaml", "./tests/generator/fixtures/users.yaml");
 
@@ -66,7 +66,10 @@ test("a body the client cannot serialise is taken as it will be sent", async () 
 test("a PATCH takes a patch, and an action keeps the API's own verb", async () => {
 	const widgets = (await emit("widgets.yaml")).get("widgets.ts") ?? "";
 
-	assert.match(widgets, /export function updateWidget\(\s*widgetId: [^,]+,\s*patch: UpdateWidgetBody/u);
+	assert.match(
+		widgets,
+		/export function updateWidget\(\s*widgetId: [^,]+,\s*patch: UpdateWidgetBody/u,
+	);
 	assert.match(widgets, /export function activateWidget\(\s*widgetId: [^)]+\): Operation<void>/u);
 });
 
@@ -82,7 +85,7 @@ test("two path parameters in one segment are both interpolated", async () => {
 
 	assert.match(
 		widgets,
-		/\/widgets\/\$\{encodeURIComponent\(String\(widgetId\)\)\}\/archive\/\$\{encodeURIComponent\(String\(archiveId\)\)\}\.\$\{encodeURIComponent\(String\(format\)\)\}/u
+		/\/widgets\/\$\{encodeURIComponent\(String\(widgetId\)\)\}\/archive\/\$\{encodeURIComponent\(String\(archiveId\)\)\}\.\$\{encodeURIComponent\(String\(format\)\)\}/u,
 	);
 });
 
@@ -90,7 +93,10 @@ test("a component two modules return is declared once and imported by the other"
 	const written = await emit("widgets.yaml");
 
 	assert.match(written.get("gadgets.ts") ?? "", /^export type Widget = components/mu);
-	assert.match(written.get("widgets.ts") ?? "", /import type \{ Widget \} from "\.\/gadgets\.js";/u);
+	assert.match(
+		written.get("widgets.ts") ?? "",
+		/import type \{ Widget \} from "\.\/gadgets\.js";/u,
+	);
 });
 
 test("a deepObject parameter keeps its declared shape and is spread into the query", async () => {
@@ -118,7 +124,7 @@ test("two endpoints wanting one name are refused, naming the config key to fix i
 			assert.ok(error instanceof PlanError);
 			assert.match(error.message, /"PATCH \/things\/\{thing_id\}"/u);
 			return true;
-		}
+		},
 	);
 });
 
@@ -128,6 +134,6 @@ test("a name from the config replaces the one the path gives", async () => {
 
 	assert.deepEqual(
 		planned.modules.flatMap((module) => module.operations.map((operation) => operation.name)),
-		["replaceThing", "updateThing"]
+		["replaceThing", "updateThing"],
 	);
 });

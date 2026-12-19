@@ -1,6 +1,6 @@
 # Live examples
 
-`npm run live` generates a client for three real public APIs, one per
+`bun run live` generates a client for three real public APIs, one per
 protocol, and calls each of them over the network. None needs credentials.
 
 | Protocol | API | Description read | Endpoint called |
@@ -34,7 +34,7 @@ It shows:
 - An `RpcError` for a call the node refuses.
 - Unary and server-streaming gRPC calls through `@connectrpc/connect-node`.
 
-It is kept out of `npm test` and the pull request checks because it depends on
+It is kept out of `bun run test` and the pull request checks because it depends on
 three services nobody here runs. The weekly `corpus` workflow runs it. A
 failure there means an API changed or is down, which is worth knowing, but not
 worth blocking a pull request over.

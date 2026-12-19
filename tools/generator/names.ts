@@ -67,20 +67,20 @@ function shapeOf(path: string): PathShape {
  */
 function verbOf(method: HttpMethod, one: boolean): { verb: string; one: boolean } {
 	switch (method) {
-	case "GET":
-		return one ? { verb: "get", one } : { verb: "list", one };
-	case "POST":
-		return one ? { verb: "update", one } : { verb: "create", one: true };
-	case "PUT":
-		return { verb: "replace", one };
-	case "PATCH":
-		return { verb: "update", one };
-	case "DELETE":
-		return { verb: "delete", one };
-	case "HEAD":
-		return { verb: "head", one };
-	case "OPTIONS":
-		return { verb: "options", one };
+		case "GET":
+			return one ? { verb: "get", one } : { verb: "list", one };
+		case "POST":
+			return one ? { verb: "update", one } : { verb: "create", one: true };
+		case "PUT":
+			return { verb: "replace", one };
+		case "PATCH":
+			return { verb: "update", one };
+		case "DELETE":
+			return { verb: "delete", one };
+		case "HEAD":
+			return { verb: "head", one };
+		case "OPTIONS":
+			return { verb: "options", one };
 	}
 }
 
@@ -124,7 +124,8 @@ export function functionName(operation: SpecOperation, context: NameContext = {}
 	// `listCodesOfConducts` and `listBalanceHistories` out of paths that read
 	// perfectly well as they are.
 	const subject = one ? pluralize.singular(target) : target;
-	const qualifier = context.qualifier === undefined ? [] : ["by", trim(context.qualifier, target)];
+	const qualifier =
+		context.qualifier === undefined ? [] : ["by", trim(context.qualifier, target)];
 
 	return camelCase([verb, ...parents, subject, ...qualifier]);
 }
@@ -165,9 +166,7 @@ function words(value: string): readonly string[] {
 }
 
 function camelCase(parts: readonly string[]): string {
-	const [first, ...rest] = parts
-		.flatMap((part) => words(part))
-		.map((word) => word.toLowerCase());
+	const [first, ...rest] = parts.flatMap((part) => words(part)).map((word) => word.toLowerCase());
 	const name = `${first ?? ""}${rest.map(capitalize).join("")}`;
 
 	// An identifier cannot open with a digit, which a path segment can.

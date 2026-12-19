@@ -11,7 +11,7 @@ import { emitSchema } from "../../tools/generator/schema.js";
 // Documents nobody here wrote. The fixtures next door each exercise one rule,
 // which means they only ever ask questions someone already thought of; these
 // two ask whatever their authors happened to write. See corpus/README.md for
-// where they came from, and `npm run corpus` for the two large ones.
+// where they came from, and `bun run corpus` for the two large ones.
 
 for (const document of ["petstore.json", "museum.yaml"]) {
 	test(`${document} generates code that compiles`, async () => {

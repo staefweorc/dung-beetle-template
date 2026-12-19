@@ -3,7 +3,7 @@ name: Corpus and live APIs
 # Generates from Stripe and the GitHub REST API, which are too large to keep in
 # the repository. Kept out of the pull request checks on purpose: it fetches
 # documents from the internet, so a network failure or an upstream edit would
-# block work that has nothing to do with it. `npm test` covers the two small
+# block work that has nothing to do with it. `bun run test` covers the two small
 # documents that are checked in.
 
 on:
@@ -25,17 +25,21 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22.x
-          cache: npm
+          node-version: 26.x
 
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Generate and typecheck
-        run: npm run corpus
+        run: bun run corpus
 
   live:
     name: Call real APIs with generated clients
@@ -45,14 +49,18 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22.x
-          cache: npm
+          node-version: 26.x
 
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Generate, typecheck and call
-        run: npm run live
+        run: bun run live

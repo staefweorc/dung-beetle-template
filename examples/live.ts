@@ -6,7 +6,13 @@ import { dirname, join } from "node:path";
 import { load } from "../tools/generator/document.js";
 import { emitModule } from "../tools/generator/emit.js";
 import { generateProtos } from "../tools/generator/grpc.js";
-import { emitRpcModule, emitRpcSchema, emitRpcTypes, loadRpc, planRpc } from "../tools/generator/openrpc.js";
+import {
+	emitRpcModule,
+	emitRpcSchema,
+	emitRpcTypes,
+	loadRpc,
+	planRpc,
+} from "../tools/generator/openrpc.js";
 import { plan } from "../tools/generator/plan.js";
 import { emitSchema } from "../tools/generator/schema.js";
 
@@ -20,7 +26,7 @@ import { emitSchema } from "../tools/generator/schema.js";
 // The output goes to `examples/.generated/`, which is ignored, and `calls.ts`
 // is type-checked against it before it runs, so a call that no longer matches
 // what the API describes fails here rather than at the server. Kept out of
-// `npm test` for the same reason the corpus is: it needs the internet.
+// `bun run test` for the same reason the corpus is: it needs the internet.
 
 const here = import.meta.dirname;
 const out = join(here, ".generated");
@@ -44,7 +50,12 @@ await mkdir(src, { recursive: true });
 
 // The runtime is copied as a fresh copy of this template would have it.
 for (const file of await readdir(join(here, "..", "src"), { withFileTypes: true })) {
-	if (file.isFile() && file.name.endsWith(".ts") && file.name !== "schema.ts" && file.name !== "rpc-schema.ts") {
+	if (
+		file.isFile() &&
+		file.name.endsWith(".ts") &&
+		file.name !== "schema.ts" &&
+		file.name !== "rpc-schema.ts"
+	) {
 		await cp(join(here, "..", "src", file.name), join(src, file.name));
 	}
 }
@@ -60,11 +71,16 @@ const names = {
 };
 await emit("schema.ts", await emitSchema(aur.bundled, AUR));
 for (const module of plan(aur.model, { names }).modules) {
-	await emit(join("resources", `${module.name}.ts`), emitModule(module, aur.model, { spec: AUR }));
+	await emit(
+		join("resources", `${module.name}.ts`),
+		emitModule(module, aur.model, { spec: AUR }),
+	);
 }
 
 const ethereum = await loadRpc(join(here, "ethereum.openrpc.json"));
-const rpcPlan = planRpc(ethereum, { names: { eth_chainId: "chainId", eth_blockNumber: "blockNumber", eth_getBalance: "getBalance" } });
+const rpcPlan = planRpc(ethereum, {
+	names: { eth_chainId: "chainId", eth_blockNumber: "blockNumber", eth_getBalance: "getBalance" },
+});
 await emit("rpc-schema.ts", await emitRpcSchema(ethereum, ETHEREUM));
 if (rpcPlan.schemas.length > 0) {
 	await emit(join("methods", "types.ts"), emitRpcTypes(rpcPlan, ETHEREUM));
@@ -86,7 +102,7 @@ await writeFile(
 		include: ["calls.ts", "src/**/*.ts"],
 		exclude: [],
 	}),
-	"utf8"
+	"utf8",
 );
 say("generated into examples/.generated/");
 
@@ -98,5 +114,7 @@ if (compiled.status !== 0) {
 }
 say("calls.ts type-checks against it\n");
 
-const { run } = (await import(join(out, "calls.ts"))) as { run: (log: typeof say) => Promise<void> };
+const { run } = (await import(join(out, "calls.ts"))) as {
+	run: (log: typeof say) => Promise<void>;
+};
 await run(say);

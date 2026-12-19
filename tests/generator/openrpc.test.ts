@@ -12,9 +12,9 @@ import {
 	emitRpcTypes,
 	loadRpc,
 	planRpc,
+	type RpcDocument,
 	rpcExports,
 	rpcModuleName,
-	type RpcDocument,
 } from "../../tools/generator/openrpc.js";
 import { PlanError } from "../../tools/generator/plan.js";
 
@@ -41,7 +41,7 @@ async function loadJson(value: unknown, raw?: string): Promise<RpcDocument> {
 async function refusal(value: unknown, raw?: string): Promise<string> {
 	const error = await loadJson(value, raw).then(
 		() => assert.fail("expected the document to be refused"),
-		(caught: unknown) => caught
+		(caught: unknown) => caught,
 	);
 	assert.ok(error instanceof SpecError);
 	return error.message;
@@ -94,18 +94,18 @@ test("the generated call is the one the document describes, typed end to end", a
 			[
 				"methods/check.ts",
 				[
-					"import { ledgerTransfer, ledgerListTransfers } from \"./ledger.js\";",
-					"import type { RpcCall } from \"../rpc.js\";",
-					"import type { Transfer } from \"./types.js\";",
-					"export const named: RpcCall<Transfer> = ledgerTransfer({ fromAccount: \"a\", toAccount: \"b\", amount: { currency: \"EUR\", minor_units: 1 } });",
+					'import { ledgerTransfer, ledgerListTransfers } from "./ledger.js";',
+					'import type { RpcCall } from "../rpc.js";',
+					'import type { Transfer } from "./types.js";',
+					'export const named: RpcCall<Transfer> = ledgerTransfer({ fromAccount: "a", toAccount: "b", amount: { currency: "EUR", minor_units: 1 } });',
 					"// @ts-expect-error A required param left out does not compile.",
-					"ledgerTransfer({ fromAccount: \"a\", toAccount: \"b\" });",
+					'ledgerTransfer({ fromAccount: "a", toAccount: "b" });',
 					"// @ts-expect-error A param of the wrong type does not compile.",
-					"ledgerListTransfers({ accountId: \"a\", limit: \"ten\" });",
+					'ledgerListTransfers({ accountId: "a", limit: "ten" });',
 					"",
 				].join("\n"),
 			],
-		])
+		]),
 	);
 
 	assert.equal(compiled.errors, "");
@@ -123,18 +123,30 @@ test("a method is grouped by the namespace before its first _ or .", () => {
 test("by-position params are sent through positional, in document order", async () => {
 	const source = (await emitAll(await loadRpc(ledger))).get("methods/ledger.ts") ?? "";
 
-	assert.match(source, /params: positional\(\[params\.accountId, params\.limit, params\.before\]\),/u);
+	assert.match(
+		source,
+		/params: positional\(\[params\.accountId, params\.limit, params\.before\]\),/u,
+	);
 });
 
 test("by-name params keep the wire names the document declares", async () => {
 	const source = (await emitAll(await loadRpc(ledger))).get("methods/ledger.ts") ?? "";
 
-	assert.match(source, /\t\t\tfrom_account: params\.fromAccount,\n\t\t\tto_account: params\.toAccount,/u);
+	assert.match(
+		source,
+		/\t\t\tfrom_account: params\.fromAccount,\n\t\t\tto_account: params\.toAccount,/u,
+	);
 });
 
 test("a by-name param that is not an identifier is quoted", async () => {
 	const document = await loadJson(
-		documentWith([{ ...method, paramStructure: "by-name", params: [{ name: "a-b", required: true, schema: {} }] }])
+		documentWith([
+			{
+				...method,
+				paramStructure: "by-name",
+				params: [{ name: "a-b", required: true, schema: {} }],
+			},
+		]),
 	);
 	const source = (await emitAll(document)).get("methods/methods.ts") ?? "";
 
@@ -142,7 +154,9 @@ test("a by-name param that is not an identifier is quoted", async () => {
 });
 
 test("a method with only optional params can be called with none", async () => {
-	const document = await loadJson(documentWith([{ ...method, params: [{ name: "x", schema: {} }] }]));
+	const document = await loadJson(
+		documentWith([{ ...method, params: [{ name: "x", schema: {} }] }]),
+	);
 	const source = (await emitAll(document)).get("methods/methods.ts") ?? "";
 
 	assert.match(source, /export function m\(params: MParams = \{\}\): RpcCall<MResult>/u);
@@ -151,16 +165,28 @@ test("a method with only optional params can be called with none", async () => {
 test("a method with no params takes no argument and sends none", async () => {
 	const source = (await emitAll(await loadRpc(ledger))).get("methods/methods.ts") ?? "";
 
-	assert.match(source, /export function ping\(\): RpcCall<PingResult> \{\n\treturn \{\n\t\tmethod: "ping",\n\t\};/u);
+	assert.match(
+		source,
+		/export function ping\(\): RpcCall<PingResult> \{\n\treturn \{\n\t\tmethod: "ping",\n\t\};/u,
+	);
 	assert.doesNotMatch(source, /positional/u);
 });
 
 test("documented errors and deprecation reach the doc comment", async () => {
 	const files = await emitAll(await loadRpc(ledger));
 
-	assert.match(files.get("methods/ledger.ts") ?? "", /@throws \{RpcError\} 4004: No such account/u);
-	assert.match(files.get("methods/ledger.ts") ?? "", /\/\*\* @deprecated \*\/\n\treadonly memo\?/u);
-	assert.match(files.get("methods/methods.ts") ?? "", /\* @deprecated\n \*\/\nexport function ping/u);
+	assert.match(
+		files.get("methods/ledger.ts") ?? "",
+		/@throws \{RpcError\} 4004: No such account/u,
+	);
+	assert.match(
+		files.get("methods/ledger.ts") ?? "",
+		/\/\*\* @deprecated \*\/\n\treadonly memo\?/u,
+	);
+	assert.match(
+		files.get("methods/methods.ts") ?? "",
+		/\* @deprecated\n \*\/\nexport function ping/u,
+	);
 });
 
 test("a comment terminator in a description cannot end the comment", async () => {
@@ -177,15 +203,28 @@ test("a method without a result is a notification and is left out", async () => 
 });
 
 test("methods are sorted by name whatever order the document lists them", async () => {
-	const document = await loadJson(documentWith([{ ...method, name: "b" }, { ...method, name: "a" }]));
+	const document = await loadJson(
+		documentWith([
+			{ ...method, name: "b" },
+			{ ...method, name: "a" },
+		]),
+	);
 
-	assert.deepEqual(document.methods.map((entry) => entry.name), ["a", "b"]);
+	assert.deepEqual(
+		document.methods.map((entry) => entry.name),
+		["a", "b"],
+	);
 });
 
 test("the exported surface lists every function and every exported type", async () => {
 	const exported = rpcExports(planRpc(await loadRpc(ledger)));
 
-	assert.deepEqual(exported.values, ["ledgerGetAccount", "ledgerListTransfers", "ledgerTransfer", "ping"]);
+	assert.deepEqual(exported.values, [
+		"ledgerGetAccount",
+		"ledgerListTransfers",
+		"ledgerTransfer",
+		"ping",
+	]);
 	assert.deepEqual(exported.types, [
 		"Account",
 		"Amount",
@@ -211,12 +250,17 @@ test("a names key the document does not have is refused, not ignored", async () 
 
 	assert.throws(
 		() => planRpc(document, { names: { ledger_tranfser: "x" } }),
-		(error: unknown) => error instanceof PlanError && /"ledger_tranfser"/u.test(error.message)
+		(error: unknown) => error instanceof PlanError && /"ledger_tranfser"/u.test(error.message),
 	);
 });
 
 test("two methods that camel-case alike are a collision naming both", async () => {
-	const document = await loadJson(documentWith([{ ...method, name: "get_user" }, { ...method, name: "getUser" }]));
+	const document = await loadJson(
+		documentWith([
+			{ ...method, name: "get_user" },
+			{ ...method, name: "getUser" },
+		]),
+	);
 
 	assert.throws(
 		() => planRpc(document),
@@ -224,7 +268,7 @@ test("two methods that camel-case alike are a collision naming both", async () =
 			error instanceof PlanError &&
 			error.collisions.length >= 1 &&
 			error.collisions[0]?.signature === "get_user" &&
-			error.collisions[0]?.held === "getUser"
+			error.collisions[0]?.held === "getUser",
 	);
 });
 
@@ -232,7 +276,7 @@ test("a generated type that a component schema already names is a collision", as
 	const document = await loadJson(
 		documentWith([{ ...method, name: "thing", params: [{ name: "x", schema: {} }] }], {
 			schemas: { thing_params: { type: "string" } },
-		})
+		}),
 	);
 
 	assert.throws(
@@ -240,7 +284,7 @@ test("a generated type that a component schema already names is a collision", as
 		(error: unknown) =>
 			error instanceof PlanError &&
 			error.collisions[0]?.wanted === "ThingParams" &&
-			error.collisions[0]?.held === "components.schemas.thing_params"
+			error.collisions[0]?.held === "components.schemas.thing_params",
 	);
 });
 
@@ -251,7 +295,7 @@ test("a document that is not JSON is refused", async () => {
 test("a file that is not there is refused with the reason", async () => {
 	const error = await loadRpc(join(tmpdir(), "no-such-openrpc.json")).then(
 		() => assert.fail("expected a refusal"),
-		(caught: unknown) => caught
+		(caught: unknown) => caught,
 	);
 
 	assert.ok(error instanceof SpecError);
@@ -260,27 +304,71 @@ test("a file that is not there is refused with the reason", async () => {
 
 const refused: readonly [string, unknown, RegExp][] = [
 	["a document that is not an object", [], /is not an object/u],
-	["an OpenRPC version other than 1.x", { ...documentWith([]), openrpc: "2.0.0" }, /1\.x version/u],
-	["a missing openrpc version", { info: { title: "T", version: "1" }, methods: [] }, /1\.x version/u],
+	[
+		"an OpenRPC version other than 1.x",
+		{ ...documentWith([]), openrpc: "2.0.0" },
+		/1\.x version/u,
+	],
+	[
+		"a missing openrpc version",
+		{ info: { title: "T", version: "1" }, methods: [] },
+		/1\.x version/u,
+	],
 	["an info without a title", { ...documentWith([]), info: { version: "1" } }, /`info`/u],
 	["methods that are not an array", documentWith({}), /`methods` must be an array/u],
 	["a method without a name", documentWith([{ params: [] }]), /must be a method with a `name`/u],
-	["a method given by $ref", documentWith([{ $ref: "#/x" }]), /References to methods are not followed/u],
+	[
+		"a method given by $ref",
+		documentWith([{ $ref: "#/x" }]),
+		/References to methods are not followed/u,
+	],
 	["a repeated method name", documentWith([method, method]), /repeats the method name "m"/u],
-	["a method without params", documentWith([{ name: "m", result: method.result }]), /`params` array/u],
-	["a param without a name", documentWith([{ ...method, params: [{ schema: {} }] }]), /content descriptor with a `name`/u],
-	["a param without a schema", documentWith([{ ...method, params: [{ name: "x" }] }]), /has no `schema`/u],
+	[
+		"a method without params",
+		documentWith([{ name: "m", result: method.result }]),
+		/`params` array/u,
+	],
+	[
+		"a param without a name",
+		documentWith([{ ...method, params: [{ schema: {} }] }]),
+		/content descriptor with a `name`/u,
+	],
+	[
+		"a param without a schema",
+		documentWith([{ ...method, params: [{ name: "x" }] }]),
+		/has no `schema`/u,
+	],
 	[
 		"two params with one name",
-		documentWith([{ ...method, params: [{ name: "x", schema: {} }, { name: "x", schema: {} }] }]),
+		documentWith([
+			{
+				...method,
+				params: [
+					{ name: "x", schema: {} },
+					{ name: "x", schema: {} },
+				],
+			},
+		]),
 		/two params named "x"/u,
 	],
 	[
 		"a required param after an optional one",
-		documentWith([{ ...method, params: [{ name: "a", schema: {} }, { name: "b", required: true, schema: {} }] }]),
+		documentWith([
+			{
+				...method,
+				params: [
+					{ name: "a", schema: {} },
+					{ name: "b", required: true, schema: {} },
+				],
+			},
+		]),
 		/required param "b" after an optional one/u,
 	],
-	["an unknown paramStructure", documentWith([{ ...method, paramStructure: "by-magic" }]), /paramStructure/u],
+	[
+		"an unknown paramStructure",
+		documentWith([{ ...method, paramStructure: "by-magic" }]),
+		/paramStructure/u,
+	],
 	[
 		"a content descriptor $ref that does not resolve",
 		documentWith([{ ...method, params: [{ $ref: "#/components/contentDescriptors/Nope" }] }]),
@@ -288,7 +376,9 @@ const refused: readonly [string, unknown, RegExp][] = [
 	],
 	[
 		"a schema $ref that does not resolve",
-		documentWith([{ ...method, result: { name: "r", schema: { $ref: "#/components/schemas/Nope" } } }]),
+		documentWith([
+			{ ...method, result: { name: "r", schema: { $ref: "#/components/schemas/Nope" } } },
+		]),
 		/only `#\/components\/schemas\/` entries/u,
 	],
 	[
@@ -298,7 +388,9 @@ const refused: readonly [string, unknown, RegExp][] = [
 	],
 	[
 		"a $ref nested inside a component schema that does not resolve",
-		documentWith([method], { schemas: { A: { type: "array", items: { $ref: "#/components/schemas/B" } } } }),
+		documentWith([method], {
+			schemas: { A: { type: "array", items: { $ref: "#/components/schemas/B" } } },
+		}),
 		/components\.schemas\.A\.items/u,
 	],
 	[
@@ -321,9 +413,12 @@ for (const [name, document, message] of refused) {
 
 test("a $ref with an escaped segment resolves to the component it names", async () => {
 	const document = await loadJson(
-		documentWith([{ ...method, result: { name: "r", schema: { $ref: "#/components/schemas/a~1b" } } }], {
-			schemas: { "a/b": { type: "string" } },
-		})
+		documentWith(
+			[{ ...method, result: { name: "r", schema: { $ref: "#/components/schemas/a~1b" } } }],
+			{
+				schemas: { "a/b": { type: "string" } },
+			},
+		),
 	);
 
 	assert.equal(document.methods[0]?.result.component, "a/b");
@@ -331,16 +426,29 @@ test("a $ref with an escaped segment resolves to the component it names", async 
 
 test("a schema with a $ref and other keywords is typed inline, not aliased", async () => {
 	const document = await loadJson(
-		documentWith([{ ...method, result: { name: "r", schema: { $ref: "#/components/schemas/A", description: "x" } } }], {
-			schemas: { A: { type: "string" } },
-		})
+		documentWith(
+			[
+				{
+					...method,
+					result: {
+						name: "r",
+						schema: { $ref: "#/components/schemas/A", description: "x" },
+					},
+				},
+			],
+			{
+				schemas: { A: { type: "string" } },
+			},
+		),
 	);
 
 	assert.equal(document.methods[0]?.result.component, undefined);
 });
 
 test("required defaults to false, as the specification says", async () => {
-	const document = await loadJson(documentWith([{ ...method, params: [{ name: "x", schema: {} }] }]));
+	const document = await loadJson(
+		documentWith([{ ...method, params: [{ name: "x", schema: {} }] }]),
+	);
 
 	assert.equal(document.methods[0]?.params[0]?.required, false);
 });

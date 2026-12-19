@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import {
-	ApiClient,
-	createExample,
-	getExample,
-	listExamples,
-	type Example,
-} from "../index.js";
+import { ApiClient, createExample, type Example, getExample, listExamples } from "../index.js";
 
 const record: Example = {
 	id: "a/b",
@@ -31,7 +25,7 @@ test("listExamples with no filters sends no query parameters", async () => {
 		transport: async (request) => {
 			sent = request;
 			return new Response(
-				JSON.stringify({ data: [record], meta: { page: 1, per_page: 25, total: 1 } })
+				JSON.stringify({ data: [record], meta: { page: 1, per_page: 25, total: 1 } }),
 			);
 		},
 	});

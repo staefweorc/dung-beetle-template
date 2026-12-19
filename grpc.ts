@@ -4,27 +4,22 @@
 // A consumer passes a service to `createClient` from `@connectrpc/connect`
 // along with the transport that fits their runtime.
 
+export type { Money } from "./src/grpc/common/v1/money_pb.js";
 export {
-	MoneySchema,
 	file_common_v1_money,
+	MoneySchema,
 } from "./src/grpc/common/v1/money_pb.js";
-
 export type {
-	Money,
-} from "./src/grpc/common/v1/money_pb.js";
-
+	GetWidgetRequest,
+	ListWidgetsRequest,
+	Widget,
+} from "./src/grpc/widgets/v1/widgets_pb.js";
 export {
+	file_widgets_v1_widgets,
 	GetWidgetRequestSchema,
 	ListWidgetsRequestSchema,
 	Size,
 	SizeSchema,
 	WidgetSchema,
 	WidgetService,
-	file_widgets_v1_widgets,
-} from "./src/grpc/widgets/v1/widgets_pb.js";
-
-export type {
-	GetWidgetRequest,
-	ListWidgetsRequest,
-	Widget,
 } from "./src/grpc/widgets/v1/widgets_pb.js";

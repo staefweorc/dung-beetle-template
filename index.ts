@@ -4,13 +4,19 @@
 // The `.js` extension is required: under `nodenext` resolution the specifier
 // must match the emitted file, not the `.ts` source.
 
-export { ApiClient } from "./src/client.js";
 export type {
 	ApiClientOptions,
 	RequestOptions,
 	Transport,
 } from "./src/client.js";
-
+export { ApiClient } from "./src/client.js";
+export { readJson } from "./src/decode.js";
+export {
+	ApiError,
+	DecodeError,
+	HttpError,
+	TransportError,
+} from "./src/errors.js";
 export type {
 	HttpMethod,
 	Operation,
@@ -19,20 +25,15 @@ export type {
 	RequestBody,
 	RequestHeaders,
 } from "./src/operation.js";
-
-export { readJson } from "./src/decode.js";
-
 // Query serialisations `buildUrl` does not produce on its own, for the
 // endpoints whose documents ask for them.
 export { deepObject, joined } from "./src/query.js";
-
-export {
-	ApiError,
-	DecodeError,
-	HttpError,
-	TransportError,
-} from "./src/errors.js";
-
+export type {
+	Example,
+	ExampleListResponse,
+	ListExamplesQuery,
+	NewExample,
+} from "./src/resources/example.js";
 // Example resource. Delete these two exports along with src/resources/example.ts.
 export {
 	createExample,
@@ -40,12 +41,14 @@ export {
 	listExamples,
 } from "./src/resources/example.js";
 export type {
-	Example,
-	ExampleListResponse,
-	ListExamplesQuery,
-	NewExample,
-} from "./src/resources/example.js";
-
+	CreateUserQuery,
+	CreateUserResponse,
+	ListUserSessionsResponse,
+	ListUsersQuery,
+	ListUsersResponse,
+	NewUser,
+	User,
+} from "./src/resources/users.js";
 // Everything between the markers below belongs to the generator. Edits inside
 // them are overwritten on the next run; everything above is yours.
 // dung-beetle:start generated exports
@@ -55,15 +58,5 @@ export {
 	getUser,
 	listUserSessions,
 	listUsers,
-} from "./src/resources/users.js";
-
-export type {
-	CreateUserQuery,
-	CreateUserResponse,
-	ListUserSessionsResponse,
-	ListUsersQuery,
-	ListUsersResponse,
-	NewUser,
-	User,
 } from "./src/resources/users.js";
 // dung-beetle:end

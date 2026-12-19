@@ -12,14 +12,7 @@ export type RequestBody = NonNullable<
 >;
 
 /** HTTP methods an {@link Operation} can use. */
-export type HttpMethod =
-	| "GET"
-	| "POST"
-	| "PUT"
-	| "PATCH"
-	| "DELETE"
-	| "HEAD"
-	| "OPTIONS";
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
 
 /**
  * A single query-string value. `null` and `undefined` are dropped, an array
@@ -27,12 +20,7 @@ export type HttpMethod =
  * `String()`.
  */
 export type QueryValue =
-	| string
-	| number
-	| boolean
-	| readonly (string | number | boolean)[]
-	| null
-	| undefined;
+	string | number | boolean | readonly (string | number | boolean)[] | null | undefined;
 
 /** Query string of an {@link Operation}, keyed by the wire name the API expects. */
 export type QueryParams = Readonly<Record<string, QueryValue>>;

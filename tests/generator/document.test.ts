@@ -15,7 +15,7 @@ const { model: users } = await load(fixture("users.yaml"));
 
 function operation(signature: string): SpecOperation {
 	const found = users.operations.find(
-		(candidate) => `${candidate.method} ${candidate.path}` === signature
+		(candidate) => `${candidate.method} ${candidate.path}` === signature,
 	);
 
 	assert.ok(found, `${signature} is not in the fixture`);
@@ -48,7 +48,7 @@ test("operations are ordered by path, then by method", () => {
 			"GET /users/{user_id}",
 			"DELETE /users/{user_id}",
 			"GET /users/{user_id}/sessions",
-		]
+		],
 	);
 });
 
@@ -57,7 +57,7 @@ test("a path item's parameters come first, and the operation's own replace them"
 
 	assert.deepEqual(
 		list.queryParameters.map((parameter) => parameter.name),
-		["page", "per_page", "tag"]
+		["page", "per_page", "tag"],
 	);
 	assert.equal(list.queryParameters[0]?.deprecated, true);
 });
@@ -65,22 +65,25 @@ test("a path item's parameters come first, and the operation's own replace them"
 test("a header parameter OpenAPI ignores is left out, and the rest are kept", () => {
 	assert.deepEqual(
 		operation("GET /users").headerParameters.map((parameter) => parameter.name),
-		["x-request-id"]
+		["x-request-id"],
 	);
 });
 
 test("a query array the document does not explode is reported as written", () => {
 	const query = operation("GET /users").queryParameters;
 
-	assert.deepEqual(query.find((parameter) => parameter.name === "tag"), {
-		name: "tag",
-		required: false,
-		deprecated: false,
-		description: undefined,
-		componentSchema: undefined,
-		style: "form",
-		explode: false,
-	});
+	assert.deepEqual(
+		query.find((parameter) => parameter.name === "tag"),
+		{
+			name: "tag",
+			required: false,
+			deprecated: false,
+			description: undefined,
+			componentSchema: undefined,
+			style: "form",
+			explode: false,
+		},
+	);
 	assert.equal(query.find((parameter) => parameter.name === "per_page")?.explode, true);
 });
 
@@ -89,11 +92,11 @@ test("path parameters follow the template and are required whatever the document
 
 	assert.deepEqual(
 		sessions.pathParameters.map((parameter) => [parameter.name, parameter.required]),
-		[["user_id", true]]
+		[["user_id", true]],
 	);
 	assert.deepEqual(
 		sessions.cookieParameters.map((parameter) => parameter.name),
-		["session_hint"]
+		["session_hint"],
 	);
 });
 
@@ -109,15 +112,15 @@ test("a JSON body wins over the other media types, and an external schema keeps 
 test("only 2xx responses are kept, with wildcards after the numbered ones", () => {
 	assert.deepEqual(
 		operation("POST /users").successes.map((response) => response.status),
-		["201", "202"]
+		["201", "202"],
 	);
 	assert.deepEqual(
 		operation("GET /users/{user_id}/sessions").successes.map((response) => response.status),
-		["200", "2XX"]
+		["200", "2XX"],
 	);
 	assert.deepEqual(
 		operation("DELETE /users/{user_id}").successes.map((response) => response.status),
-		["204"]
+		["204"],
 	);
 });
 
@@ -201,7 +204,7 @@ test("a document served over http is read, and so are its relative references", 
 			() => {
 				response.writeHead(404);
 				response.end();
-			}
+			},
 		);
 	});
 
@@ -213,7 +216,7 @@ test("a document served over http is read, and so are its relative references", 
 
 		const { model: remote } = await load(`http://127.0.0.1:${address.port}/users.yaml`);
 		const created = remote.operations.find(
-			(candidate) => candidate.method === "POST" && candidate.path === "/users"
+			(candidate) => candidate.method === "POST" && candidate.path === "/users",
 		);
 
 		assert.equal(remote.title, "Users API");
@@ -238,7 +241,7 @@ test("a document behind a credential is read with the headers the config gives",
 			() => {
 				response.writeHead(404);
 				response.end();
-			}
+			},
 		);
 	});
 
@@ -271,7 +274,7 @@ test("a structural complaint about a schema does not stop the read", async () =>
 
 	assert.deepEqual(
 		loose.operations.map((candidate) => `${candidate.method} ${candidate.path}`),
-		["GET /things"]
+		["GET /things"],
 	);
 });
 
@@ -280,7 +283,7 @@ test("a reference that does not resolve is fatal even inside a schema", async ()
 		assert.ok(error instanceof SpecProblemsError);
 		assert.deepEqual(
 			error.problems.map((problem) => problem.ruleId),
-			["bundler"]
+			["bundler"],
 		);
 		return true;
 	});
@@ -289,10 +292,10 @@ test("a reference that does not resolve is fatal even inside a schema", async ()
 test("every problem in a document is reported in one run", async () => {
 	await assert.rejects(load(fixture("broken.yaml")), (error: unknown) => {
 		assert.ok(error instanceof SpecProblemsError);
-		assert.deepEqual(
-			error.problems.map((problem) => problem.ruleId).sort(),
-			["bundler", "struct"]
-		);
+		assert.deepEqual(error.problems.map((problem) => problem.ruleId).sort(), [
+			"bundler",
+			"struct",
+		]);
 		assert.match(error.message, /responses/u);
 		return true;
 	});

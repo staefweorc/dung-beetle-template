@@ -5,9 +5,9 @@ import {
 	ApiClient,
 	DecodeError,
 	HttpError,
-	TransportError,
 	type Operation,
 	type Transport,
+	TransportError,
 } from "../index.js";
 
 interface Recorder {
@@ -114,7 +114,7 @@ test("headers layer client, then operation, then call", async () => {
 			path: "/ping",
 			headers: { "x-operation": "operation", "x-call": "operation" },
 		} satisfies Operation<unknown>,
-		{ headers: { "x-call": "call" } }
+		{ headers: { "x-call": "call" } },
 	);
 
 	const headers = stub.requests[0]?.headers;
@@ -140,7 +140,7 @@ test("sends the method and body the operation declared", async () => {
 	const request = stub.requests[0];
 	assert.equal(request?.method, "POST");
 	assert.equal(request?.headers.get("content-type"), "application/json");
-	assert.equal(await request?.text(), "{\"name\":\"thing\"}");
+	assert.equal(await request?.text(), '{"name":"thing"}');
 });
 
 test("passes the abort signal through to the transport", async () => {
@@ -173,8 +173,7 @@ test("uses a custom decode when the operation supplies one", async () => {
 	const unwrapped: Operation<{ id: string }> = {
 		method: "GET",
 		path: "/things/1",
-		decode: async (response) =>
-			((await response.json()) as { data: { id: string } }).data,
+		decode: async (response) => ((await response.json()) as { data: { id: string } }).data,
 	};
 
 	assert.deepEqual(await client.request(unwrapped), { id: "1" });
@@ -184,7 +183,7 @@ test("a non-2xx status becomes an HttpError carrying the body", async () => {
 	const client = new ApiClient({
 		baseUrl: "https://api.test",
 		transport: async () =>
-			new Response("{\"message\":\"nope\"}", {
+			new Response('{"message":"nope"}', {
 				status: 422,
 				statusText: "Unprocessable Content",
 				headers: { "content-type": "application/json" },
@@ -193,7 +192,7 @@ test("a non-2xx status becomes an HttpError carrying the body", async () => {
 
 	const error = await client.request(ping).then(
 		() => undefined,
-		(caught: unknown) => caught
+		(caught: unknown) => caught,
 	);
 
 	assert.ok(error instanceof HttpError);
@@ -201,7 +200,7 @@ test("a non-2xx status becomes an HttpError carrying the body", async () => {
 	assert.equal(error.statusText, "Unprocessable Content");
 	assert.equal(error.method, "GET");
 	assert.equal(error.url, "https://api.test/ping");
-	assert.equal(error.body, "{\"message\":\"nope\"}");
+	assert.equal(error.body, '{"message":"nope"}');
 	assert.equal(error.headers.get("content-type"), "application/json");
 });
 
@@ -228,7 +227,7 @@ test("a rejecting transport becomes a TransportError keeping the cause", async (
 
 	const error = await client.request(ping).then(
 		() => undefined,
-		(caught: unknown) => caught
+		(caught: unknown) => caught,
 	);
 
 	assert.ok(error instanceof TransportError);
@@ -245,7 +244,7 @@ test("a body that is not JSON becomes a DecodeError carrying the body", async ()
 
 	const error = await client.request(ping).then(
 		() => undefined,
-		(caught: unknown) => caught
+		(caught: unknown) => caught,
 	);
 
 	assert.ok(error instanceof DecodeError);
@@ -267,7 +266,7 @@ test("a custom decode that throws is wrapped in a DecodeError", async () => {
 		} satisfies Operation<unknown>)
 		.then(
 			() => undefined,
-			(caught: unknown) => caught
+			(caught: unknown) => caught,
 		);
 
 	assert.ok(error instanceof DecodeError);

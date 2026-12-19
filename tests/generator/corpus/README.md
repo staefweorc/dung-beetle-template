@@ -1,7 +1,7 @@
 # Corpus
 
 Real OpenAPI documents written by other people for their own APIs, checked in
-so `npm test` runs the generator against something nobody here wrote. The
+so `bun run test` runs the generator against something nobody here wrote. The
 fixtures next door each exercise one rule.
 
 | File | Source | Fetched |
@@ -15,5 +15,5 @@ Together they cover OpenAPI 3.0 and 3.1, form-encoded and JSON bodies,
 `deepObject` filters, endpoints with no documented 2xx response, and names
 that collide.
 
-`examples/` goes past generating and compiling: `npm run live` calls three
+`examples/` goes past generating and compiling: `bun run live` calls three
 real APIs with the clients it generates. See `examples/README.md`.

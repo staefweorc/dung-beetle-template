@@ -7,9 +7,9 @@ Point it at an API's OpenAPI document, OpenRPC document or `.proto` files and
 it writes the typed client, which you review, commit and publish under your own
 name.
 
-Requires Node 22 or later (CI runs 22 and 24 on Linux, macOS and Windows). The
-OpenAPI and OpenRPC runtimes need only the `fetch`, `Request`, `Response`,
-`Headers` and `URL` globals and import no `node:` modules. gRPC code is
+Requires Node 26 or later (CI runs Bun on Linux, macOS and Windows, and Node 26
+on Linux). The OpenAPI and OpenRPC runtimes need only the `fetch`, `Request`,
+`Response`, `Headers` and `URL` globals and import no `node:` modules. gRPC code is
 [Connect-ES](https://connectrpc.com/docs/web/getting-started), and runs
 wherever Connect-ES does.
 
@@ -22,7 +22,7 @@ wherever Connect-ES does.
   add no runtime dependencies; gRPC adds `@bufbuild/protobuf`.
 
 The generator in `tools/` stays in your repository and is not published, so
-there is no `npx dung-beetle`. When the API changes, run `npm run generate`
+there is no `npx dung-beetle`. When the API changes, run `bun run generate`
 again. It prints the public names it added and removed, which tells you the
 semver bump.
 
@@ -51,11 +51,11 @@ The template ships with all three, pointed at its own test fixtures.
 This generates a client for the Arch User Repository's `/rpc` endpoints, which
 are public and need no credentials.
 
-1. Copy this repository into a new one and run `npm install`. The `prepare`
+1. Copy this repository into a new one and run `bun install`. The `prepare`
    script installs git hooks, so `git init` first if you copied the directory.
 
 2. The AUR speaks only OpenAPI, so keep only `openapi`, point it at the
-   document, and run `npm uninstall @bufbuild/protobuf`:
+   document, and run `bun remove @bufbuild/protobuf`:
 
    ```ts
    // dungbeetle.config.ts
@@ -66,7 +66,7 @@ are public and need no credentials.
    };
    ```
 
-3. Run `npm run generate`:
+3. Run `bun run generate`:
 
    ```
    src/schema.ts written
@@ -384,11 +384,11 @@ It skips, and says so in the generated code:
 - OpenRPC methods with no `result`, which are notifications. The run lists
   each one.
 
-`npm test` runs it against the fixtures and the two documents in
+`bun run test` runs it against the fixtures and the two documents in
 `tests/generator/corpus/`. Stripe and GitHub are too big to check in; a weekly
 workflow fetches and generates them.
 
-`npm run live` goes one step further: it generates clients for the Arch User
+`bun run live` goes one step further: it generates clients for the Arch User
 Repository (OpenAPI), a public Ethereum node (OpenRPC) and Connect's Eliza demo
 (gRPC), type-checks a consumer's code against them, and calls all three over
 the network. See [`examples/README.md`](examples/README.md). The same weekly
@@ -396,8 +396,9 @@ workflow runs it.
 
 ## Known quirks
 
-- `openapi-typescript` declares a peer of TypeScript 5 and this project is on
-  6. An `overrides` entry in `package.json` settles it; it runs correctly on 6.
+- `openapi-typescript` declares a peer of TypeScript 5 and loads the TypeScript
+  JavaScript API, so `typescript` here is TypeScript 6 (see below). An
+  `overrides` entry in `package.json` settles the peer; it runs correctly on 6.
 - OpenRPC documents are read as JSON only, as the specification defines them.
 - An OpenRPC param or result with an inline schema is typed through a key like
   `components["schemas"]["ledger_listTransfers:params:limit"]` in
@@ -411,3 +412,11 @@ workflow runs it.
 
 Commit messages, hooks and `release.sh` work as described in
 [black-garden-ants](https://github.com/Smiduweorc/black-garden-ants).
+
+## TypeScript 7
+
+`tsc` is TypeScript 7 (the native compiler), installed as `typescript7`; the
+generator's compile check (`tools/compile.ts`) runs that binary too. The
+`typescript` name points at `@typescript/typescript6` because TypeDoc and
+`openapi-typescript` still load the TypeScript 6 JavaScript API, which
+TypeScript 7 does not ship. Drop the alias once both support TypeScript 7.

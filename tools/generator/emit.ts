@@ -8,12 +8,7 @@ import type {
 	SpecSecurityScheme,
 } from "./model.js";
 import { parameterName, typeName } from "./names.js";
-import {
-	isJson,
-	serialisationOf,
-	type PlannedModule,
-	type PlannedOperation,
-} from "./plan.js";
+import { isJson, type PlannedModule, type PlannedOperation, serialisationOf } from "./plan.js";
 
 // Writes the source a reader opens. Everything here is text, so the tests that
 // matter are the golden file (does it read as hand-written) and the typecheck
@@ -57,7 +52,7 @@ function runtimeOf(options: EmitOptions): Runtime {
 export function emitModule(
 	module: PlannedModule,
 	document: NormalizedDocument,
-	options: EmitOptions
+	options: EmitOptions,
 ): string {
 	const runtime = runtimeOf(options);
 	const blocks = [
@@ -66,7 +61,7 @@ export function emitModule(
 		sendable(module),
 		...module.schemas.map(
 			(schema) =>
-				`/** \`components.schemas.${schema.component}\` as the document declares it. */\nexport type ${schema.name} = components["schemas"]["${schema.component}"];`
+				`/** \`components.schemas.${schema.component}\` as the document declares it. */\nexport type ${schema.name} = components["schemas"]["${schema.component}"];`,
 		),
 		...module.operations.map((operation) => emitOperation(operation, document)),
 	];
@@ -85,8 +80,8 @@ export function emitModule(
 function sendable(module: PlannedModule): string {
 	const needed = module.operations.some((operation) =>
 		operation.spec.queryParameters.some(
-			(parameter) => serialisationOf(parameter).kind === "repeat"
-		)
+			(parameter) => serialisationOf(parameter).kind === "repeat",
+		),
 	);
 
 	return needed
@@ -115,9 +110,9 @@ function imports(module: PlannedModule, runtime: Runtime): string {
 	const builders = ["deepObject", "joined"].filter((builder) =>
 		operations.some((operation) =>
 			operation.spec.queryParameters.some(
-				(parameter) => serialisationOf(parameter).kind === builder
-			)
-		)
+				(parameter) => serialisationOf(parameter).kind === builder,
+			),
+		),
 	);
 	if (builders.length > 0) {
 		lines.push(`import { ${builders.join(", ")} } from "${runtime.query}";`);
@@ -128,8 +123,8 @@ function imports(module: PlannedModule, runtime: Runtime): string {
 	if (
 		operations.some((operation) =>
 			operation.spec.queryParameters.some(
-				(parameter) => serialisationOf(parameter).kind === "repeat"
-			)
+				(parameter) => serialisationOf(parameter).kind === "repeat",
+			),
 		)
 	) {
 		types.push("QueryValue");
@@ -141,7 +136,7 @@ function imports(module: PlannedModule, runtime: Runtime): string {
 			operation.spec.pathParameters.length > 0 ||
 			operation.spec.queryParameters.length > 0 ||
 			operation.bodyType?.declared === true ||
-			operation.resultType.declared
+			operation.resultType.declared,
 	);
 	const schemaTypes = [
 		module.schemas.length > 0 ? "components" : undefined,
@@ -166,23 +161,23 @@ function emitOperation(planned: PlannedOperation, document: NormalizedDocument):
 	// it reaches through rather than repeating it in every signature.
 	if (spec.pathParameters.length > 0) {
 		blocks.push(
-			`type ${wireName(planned, "Path")} = NonNullable<${chain(spec)}["parameters"]["path"]>;`
+			`type ${wireName(planned, "Path")} = NonNullable<${chain(spec)}["parameters"]["path"]>;`,
 		);
 	}
 	if (planned.queryType) {
 		blocks.push(
-			`type ${wireName(planned, "Query")} = NonNullable<${chain(spec)}["parameters"]["query"]>;`
+			`type ${wireName(planned, "Query")} = NonNullable<${chain(spec)}["parameters"]["query"]>;`,
 		);
 		blocks.push(emitQuery(planned, planned.queryType));
 	}
 	if (planned.bodyType?.declared) {
 		blocks.push(
-			`/** Body accepted by {@link ${planned.name}}. */\nexport type ${planned.bodyType.name} = ${bodyExpression(spec)};`
+			`/** Body accepted by {@link ${planned.name}}. */\nexport type ${planned.bodyType.name} = ${bodyExpression(spec)};`,
 		);
 	}
 	if (planned.resultType.declared) {
 		blocks.push(
-			`/** What {@link ${planned.name}} resolves to. */\nexport type ${planned.resultType.name} =\n\t${resultExpression(planned)};`
+			`/** What {@link ${planned.name}} resolves to. */\nexport type ${planned.resultType.name} =\n\t${resultExpression(planned)};`,
 		);
 	}
 	blocks.push(emitFunction(planned, document));
@@ -229,14 +224,14 @@ function emitFunction(planned: PlannedOperation, document: NormalizedDocument): 
 	const { spec } = planned;
 	const parameters: string[] = spec.pathParameters.map(
 		(parameter) =>
-			`${parameterName(parameter.name)}: ${wireName(planned, "Path")}[${JSON.stringify(parameter.name)}]`
+			`${parameterName(parameter.name)}: ${wireName(planned, "Path")}[${JSON.stringify(parameter.name)}]`,
 	);
 
 	if (spec.requestBody) {
 		parameters.push(
 			planned.bodyType
 				? `${bodyArgument(spec)}: ${planned.bodyType.name}`
-				: "body: RequestBody"
+				: "body: RequestBody",
 		);
 	}
 	if (planned.queryType) {
@@ -282,7 +277,7 @@ function operationLiteral(planned: PlannedOperation): string {
 		lines.push(
 			isJson(spec.requestBody.contentType)
 				? `body: JSON.stringify(${bodyArgument(spec)}),`
-				: "body,"
+				: "body,",
 		);
 	}
 
@@ -300,9 +295,7 @@ function operationLiteral(planned: PlannedOperation): string {
  */
 function decodeProperty(planned: PlannedOperation): string | undefined {
 	if (planned.spec.successes.length === 0 || planned.contentResponses.length === 0) {
-		return planned.spec.successes.length === 0
-			? undefined
-			: "decode: async () => undefined,";
+		return planned.spec.successes.length === 0 ? undefined : "decode: async () => undefined,";
 	}
 
 	const empty = planned.emptyResponses
@@ -332,12 +325,12 @@ function queryEntry(parameter: SpecParameter): string {
 	const serialisation = serialisationOf(parameter);
 
 	switch (serialisation.kind) {
-	case "joined":
-		return `${key(parameter.name)}: joined(${property}, ${JSON.stringify(serialisation.separator)}),`;
-	case "deepObject":
-		return `...deepObject(${JSON.stringify(parameter.name)}, ${property}),`;
-	default:
-		return `${key(parameter.name)}: ${property},`;
+		case "joined":
+			return `${key(parameter.name)}: joined(${property}, ${JSON.stringify(serialisation.separator)}),`;
+		case "deepObject":
+			return `...deepObject(${JSON.stringify(parameter.name)}, ${property}),`;
+		default:
+			return `${key(parameter.name)}: ${property},`;
 	}
 }
 
@@ -350,9 +343,9 @@ function pathLiteral(operation: SpecOperation): string {
 		(path, parameter) =>
 			path.replace(
 				`{${parameter.name}}`,
-				`\${encodeURIComponent(String(${parameterName(parameter.name)}))}`
+				`\${encodeURIComponent(String(${parameterName(parameter.name)}))}`,
 			),
-		operation.path
+		operation.path,
 	);
 
 	return `\`${interpolated}\``;
@@ -387,7 +380,7 @@ function responseExpression(operation: SpecOperation, response: SpecResponse): s
 
 function resultExpression(planned: PlannedOperation): string {
 	const parts = planned.contentResponses.map((response) =>
-		responseExpression(planned.spec, response)
+		responseExpression(planned.spec, response),
 	);
 
 	if (planned.emptyResponses.length > 0) {
@@ -429,31 +422,29 @@ function notes(planned: PlannedOperation): readonly string[] {
 		const one = spec.headerParameters.length === 1;
 
 		remarks.push(
-			`Reads the ${named} header${one ? "" : "s"}, which the client's headers or \`RequestOptions.headers\` carry.`
+			`Reads the ${named} header${one ? "" : "s"}, which the client's headers or \`RequestOptions.headers\` carry.`,
 		);
 	}
 	if (spec.cookieParameters.length > 0) {
 		remarks.push(
-			`Reads the ${list(spec.cookieParameters.map((parameter) => `\`${parameter.name}\``))} cookie, which a browser will not let \`fetch\` set.`
+			`Reads the ${list(spec.cookieParameters.map((parameter) => `\`${parameter.name}\``))} cookie, which a browser will not let \`fetch\` set.`,
 		);
 	}
 	if (planned.awkwardQuery.length > 0) {
 		remarks.push(
-			`The document serialises ${list(planned.awkwardQuery.map((name) => `\`${name}\``))} in a way no URL this client builds can carry, so ${planned.awkwardQuery.length > 1 ? "those parameters are" : "that parameter is"} sent as one repeated key each.`
+			`The document serialises ${list(planned.awkwardQuery.map((name) => `\`${name}\``))} in a way no URL this client builds can carry, so ${planned.awkwardQuery.length > 1 ? "those parameters are" : "that parameter is"} sent as one repeated key each.`,
 		);
 	}
 	if (planned.spec.successes.length === 0) {
 		remarks.push(
-			"The document declares no 2xx response, so the result is `unknown` and the body is read as JSON."
+			"The document declares no 2xx response, so the result is `unknown` and the body is read as JSON.",
 		);
 	}
 
-	const wildcards = planned.emptyResponses.filter(
-		(response) => !/^\d+$/u.test(response.status)
-	);
+	const wildcards = planned.emptyResponses.filter((response) => !/^\d+$/u.test(response.status));
 	if (planned.contentResponses.length > 0 && wildcards.length > 0) {
 		remarks.push(
-			`The document answers ${list(wildcards.map((response) => `\`${response.status}\``))} with no body, which no status check can single out, so such a response fails to decode.`
+			`The document answers ${list(wildcards.map((response) => `\`${response.status}\``))} with no body, which no status check can single out, so such a response fails to decode.`,
 		);
 	}
 	if (spec.requestBody && !spec.requestBody.required) {
@@ -463,10 +454,7 @@ function notes(planned: PlannedOperation): readonly string[] {
 	return remarks;
 }
 
-function securityLines(
-	operation: SpecOperation,
-	document: NormalizedDocument
-): readonly string[] {
+function securityLines(operation: SpecOperation, document: NormalizedDocument): readonly string[] {
 	const requirements = operation.security ?? document.security;
 
 	if (operation.security?.length === 0) {
@@ -479,14 +467,12 @@ function securityLines(
 	return requirements.map((requirement) => `@security ${describe(requirement, document)}`);
 }
 
-function describe(
-	requirement: SpecSecurityRequirement,
-	document: NormalizedDocument
-): string {
+function describe(requirement: SpecSecurityRequirement, document: NormalizedDocument): string {
 	const parts = Object.entries(requirement).map(([name, scopes]) => {
 		const scheme = document.securitySchemes.find((candidate) => candidate.name === name);
 		const described = scheme ? describeScheme(scheme) : "not declared in the document";
-		const scoped = scopes.length > 0 ? `, scopes ${scopes.map((scope) => `\`${scope}\``).join(" ")}` : "";
+		const scoped =
+			scopes.length > 0 ? `, scopes ${scopes.map((scope) => `\`${scope}\``).join(" ")}` : "";
 
 		return `${name}: ${described}${scoped}`;
 	});
@@ -496,18 +482,18 @@ function describe(
 
 function describeScheme(scheme: SpecSecurityScheme): string {
 	switch (scheme.kind) {
-	case "http":
-		return scheme.scheme === "basic"
-			? "header `authorization: Basic <base64 of user:password>`"
-			: `header \`authorization: ${titleCase(scheme.scheme)} <credentials>\``;
-	case "apiKey":
-		return describeApiKey(scheme);
-	case "oauth2":
-		return `OAuth2, token from ${scheme.flows.map((flow) => flow.tokenUrl ?? flow.authorizationUrl ?? "the flow's own URL").join(" or ")}, sent as \`authorization: Bearer <token>\``;
-	case "openIdConnect":
-		return `OpenID Connect, discovery at ${scheme.discoveryUrl}`;
-	case "mutualTLS":
-		return "a client certificate, which the transport configures";
+		case "http":
+			return scheme.scheme === "basic"
+				? "header `authorization: Basic <base64 of user:password>`"
+				: `header \`authorization: ${titleCase(scheme.scheme)} <credentials>\``;
+		case "apiKey":
+			return describeApiKey(scheme);
+		case "oauth2":
+			return `OAuth2, token from ${scheme.flows.map((flow) => flow.tokenUrl ?? flow.authorizationUrl ?? "the flow's own URL").join(" or ")}, sent as \`authorization: Bearer <token>\``;
+		case "openIdConnect":
+			return `OpenID Connect, discovery at ${scheme.discoveryUrl}`;
+		case "mutualTLS":
+			return "a client certificate, which the transport configures";
 	}
 }
 
@@ -518,12 +504,12 @@ function describeScheme(scheme: SpecSecurityScheme): string {
  */
 function describeApiKey(scheme: SpecApiKeyScheme): string {
 	switch (scheme.in) {
-	case "header":
-		return `header \`${scheme.parameterName}\``;
-	case "query":
-		return `query parameter \`${scheme.parameterName}\`, which needs a transport decorator since the client sends no query of its own`;
-	case "cookie":
-		return `cookie \`${scheme.parameterName}\`, which a browser will not let \`fetch\` set`;
+		case "header":
+			return `header \`${scheme.parameterName}\``;
+		case "query":
+			return `query parameter \`${scheme.parameterName}\`, which needs a transport decorator since the client sends no query of its own`;
+		case "cookie":
+			return `cookie \`${scheme.parameterName}\`, which a browser will not let \`fetch\` set`;
 	}
 }
 

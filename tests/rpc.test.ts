@@ -1,18 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { DecodeError, HttpError, TransportError, type Transport } from "../index.js";
+import { DecodeError, HttpError, type Transport, TransportError } from "../index.js";
 // From the runtime module rather than the `/openrpc` entry point, which only
 // exists while the configuration names OpenRPC. The built entry point has its
 // own test, written by the generator.
-import { positional, RpcClient, RpcError, type RpcCall } from "../src/rpc.js";
+import { positional, type RpcCall, RpcClient, RpcError } from "../src/rpc.js";
 
 interface Recorder {
 	readonly transport: Transport;
 	readonly requests: Request[];
 }
 
-function recording(respond: (request: Request, body: { id: unknown }) => Response | Promise<Response>): Recorder {
+function recording(
+	respond: (request: Request, body: { id: unknown }) => Response | Promise<Response>,
+): Recorder {
 	const requests: Request[] = [];
 	return {
 		requests,
@@ -37,7 +39,7 @@ const balance: RpcCall<number> = { method: "eth_getBalance", params: ["0xabc", "
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
 	return await promise.then(
 		() => assert.fail("expected a rejection"),
-		(error: unknown) => error
+		(error: unknown) => error,
 	);
 }
 
@@ -72,7 +74,12 @@ test("named params are sent as an object", async () => {
 
 	await client(stub.transport).request({ method: "transfer", params: { to: "b", amount: 1 } });
 
-	assert.deepEqual(((await stub.requests[0]?.json()) as { params: unknown }).params, { to: "b", amount: 1 });
+	const sent = stub.requests[0];
+	assert.ok(sent);
+	assert.deepEqual(((await sent.json()) as { params: unknown }).params, {
+		to: "b",
+		amount: 1,
+	});
 });
 
 test("request ids count up from 1 on each client", async () => {
@@ -83,7 +90,9 @@ test("request ids count up from 1 on each client", async () => {
 	await first.request(balance);
 	await client(stub.transport).request(balance);
 
-	const ids = await Promise.all(stub.requests.map(async (request) => ((await request.json()) as { id: unknown }).id));
+	const ids = await Promise.all(
+		stub.requests.map(async (request) => ((await request.json()) as { id: unknown }).id),
+	);
 	assert.deepEqual(ids, [1, 2, 1]);
 });
 
@@ -93,9 +102,15 @@ test("a result of null is a result, not a missing one", async () => {
 
 test("call headers override client headers, and content-type is always JSON", async () => {
 	const stub = answering(0);
-	const rpc = client(stub.transport, { authorization: "client", "x-keep": "1", "content-type": "text/plain" });
+	const rpc = client(stub.transport, {
+		authorization: "client",
+		"x-keep": "1",
+		"content-type": "text/plain",
+	});
 
-	await rpc.request(balance, { headers: { authorization: "call", "content-type": "text/plain" } });
+	await rpc.request(balance, {
+		headers: { authorization: "call", "content-type": "text/plain" },
+	});
 
 	const headers = stub.requests[0]?.headers;
 	assert.equal(headers?.get("authorization"), "call");
@@ -125,7 +140,9 @@ test("a transport rejection is a TransportError carrying the original", async ()
 
 test("a non-2xx status is an HttpError with the body", async () => {
 	const error = await rejection(
-		client(async () => new Response("down", { status: 503, statusText: "Service Unavailable" })).request(balance)
+		client(
+			async () => new Response("down", { status: 503, statusText: "Service Unavailable" }),
+		).request(balance),
 	);
 
 	assert.ok(error instanceof HttpError);
@@ -135,7 +152,11 @@ test("a non-2xx status is an HttpError with the body", async () => {
 
 test("a JSON-RPC error object is an RpcError with its code and data", async () => {
 	const stub = recording((_request, { id }) =>
-		Response.json({ jsonrpc: "2.0", id, error: { code: -32602, message: "Invalid params", data: { at: 1 } } })
+		Response.json({
+			jsonrpc: "2.0",
+			id,
+			error: { code: -32602, message: "Invalid params", data: { at: 1 } },
+		}),
 	);
 	const error = await rejection(client(stub.transport).request(balance));
 
@@ -146,13 +167,13 @@ test("a JSON-RPC error object is an RpcError with its code and data", async () =
 	assert.equal(error.url, "https://rpc.example.com/v1");
 	assert.equal(
 		error.message,
-		"eth_getBalance at https://rpc.example.com/v1 failed with JSON-RPC error -32602: Invalid params"
+		"eth_getBalance at https://rpc.example.com/v1 failed with JSON-RPC error -32602: Invalid params",
 	);
 });
 
 test("an error object without data leaves data undefined", async () => {
 	const stub = recording((_request, { id }) =>
-		Response.json({ jsonrpc: "2.0", id, error: { code: 1, message: "no" } })
+		Response.json({ jsonrpc: "2.0", id, error: { code: 1, message: "no" } }),
 	);
 	const error = await rejection(client(stub.transport).request(balance));
 
@@ -168,8 +189,14 @@ const malformed: readonly [string, (id: unknown) => string][] = [
 	["a response to another id", () => JSON.stringify({ jsonrpc: "2.0", id: 99, result: 1 })],
 	["a body with neither result nor error", (id) => JSON.stringify({ jsonrpc: "2.0", id })],
 	["an error that is not an object", (id) => JSON.stringify({ jsonrpc: "2.0", id, error: "no" })],
-	["an error without a numeric code", (id) => JSON.stringify({ jsonrpc: "2.0", id, error: { code: "1", message: "x" } })],
-	["an error without a string message", (id) => JSON.stringify({ jsonrpc: "2.0", id, error: { code: 1 } })],
+	[
+		"an error without a numeric code",
+		(id) => JSON.stringify({ jsonrpc: "2.0", id, error: { code: "1", message: "x" } }),
+	],
+	[
+		"an error without a string message",
+		(id) => JSON.stringify({ jsonrpc: "2.0", id, error: { code: 1 } }),
+	],
 ];
 
 for (const [name, body] of malformed) {

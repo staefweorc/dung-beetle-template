@@ -31,7 +31,7 @@ export function moduleExports(module: PlannedModule): {
 				operation.queryType,
 				operation.bodyType?.declared === true ? operation.bodyType.name : undefined,
 				operation.resultType.declared ? operation.resultType.name : undefined,
-			].filter((name) => name !== undefined)
+			].filter((name) => name !== undefined),
 		),
 	];
 
@@ -81,7 +81,9 @@ export function surfaceRegion(plan: Plan): string {
 export function previousValues(source: string): readonly string[] {
 	const region = between(source);
 
-	return region === undefined ? [] : [...region.matchAll(/"([^"]+)"/gu)].map((match) => match[1] ?? "");
+	return region === undefined
+		? []
+		: [...region.matchAll(/"([^"]+)"/gu)].map((match) => match[1] ?? "");
 }
 
 /**

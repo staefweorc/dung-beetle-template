@@ -32,7 +32,11 @@ test("every documented key is accepted", () => {
 			specHeaders: [{ name: "authorization", value: "t", matches: "example.com/**" }],
 			names: { "GET /users": "listPeople" },
 		},
-		openrpc: { spec: "./openrpc.json", specHeaders: [{ name: "authorization", value: "t" }], names: { eth_x: "x" } },
+		openrpc: {
+			spec: "./openrpc.json",
+			specHeaders: [{ name: "authorization", value: "t" }],
+			names: { eth_x: "x" },
+		},
 		grpc: { protos: "./protos" },
 	};
 
@@ -45,21 +49,61 @@ const refused: readonly [string, unknown, RegExp][] = [
 	["null", null, /must export a default object/u],
 	["no protocol at all", {}, /configures no protocol/u],
 	["only undefined protocols", { openapi: undefined }, /configures no protocol/u],
-	["an unknown top-level key", { openapi: { spec: "x" }, graphql: {} }, /`graphql` .* is not a configuration key/u],
+	[
+		"an unknown top-level key",
+		{ openapi: { spec: "x" }, graphql: {} },
+		/`graphql` .* is not a configuration key/u,
+	],
 	["the old top-level spec", { spec: "./openapi.yaml" }, /`spec` now sits inside a protocol/u],
-	["a section that is not an object", { openapi: "./openapi.yaml" }, /`openapi` .* must be an object/u],
-	["an unknown key inside a section", { grpc: { protos: "x", proto: "y" } }, /`grpc\.proto` .* The keys of `grpc` are `protos`/u],
-	["an OpenAPI key under openrpc", { openrpc: { spec: "x", runtimeImport: "y" } }, /`openrpc\.runtimeImport`/u],
+	[
+		"a section that is not an object",
+		{ openapi: "./openapi.yaml" },
+		/`openapi` .* must be an object/u,
+	],
+	[
+		"an unknown key inside a section",
+		{ grpc: { protos: "x", proto: "y" } },
+		/`grpc\.proto` .* The keys of `grpc` are `protos`/u,
+	],
+	[
+		"an OpenAPI key under openrpc",
+		{ openrpc: { spec: "x", runtimeImport: "y" } },
+		/`openrpc\.runtimeImport`/u,
+	],
 	["a missing spec", { openapi: {} }, /`openapi\.spec` .* must be a path or a URL/u],
 	["an empty spec", { openrpc: { spec: "" } }, /`openrpc\.spec`/u],
 	["a spec that is not a string", { openapi: { spec: 1 } }, /`openapi\.spec`/u],
 	["missing protos", { grpc: {} }, /`grpc\.protos` .* must be a directory/u],
-	["names that are not an object", { openapi: { spec: "x", names: [] } }, /`openapi\.names` .* must be an object/u],
-	["a name that is not an identifier", { openrpc: { spec: "x", names: { a: "not-valid" } } }, /must be a JavaScript identifier, not "not-valid"/u],
-	["a name that is not a string", { openapi: { spec: "x", names: { a: 1 } } }, /must be a JavaScript identifier/u],
-	["specHeaders that are not an array", { openapi: { spec: "x", specHeaders: {} } }, /`openapi\.specHeaders` .* must be an array/u],
-	["a header without a value", { openapi: { spec: "x", specHeaders: [{ name: "a" }] } }, /each a string/u],
-	["matches on an OpenRPC header", { openrpc: { spec: "x", specHeaders: [{ name: "a", value: "b", matches: "**" }] } }, /sets `matches`, which only OpenAPI uses/u],
+	[
+		"names that are not an object",
+		{ openapi: { spec: "x", names: [] } },
+		/`openapi\.names` .* must be an object/u,
+	],
+	[
+		"a name that is not an identifier",
+		{ openrpc: { spec: "x", names: { a: "not-valid" } } },
+		/must be a JavaScript identifier, not "not-valid"/u,
+	],
+	[
+		"a name that is not a string",
+		{ openapi: { spec: "x", names: { a: 1 } } },
+		/must be a JavaScript identifier/u,
+	],
+	[
+		"specHeaders that are not an array",
+		{ openapi: { spec: "x", specHeaders: {} } },
+		/`openapi\.specHeaders` .* must be an array/u,
+	],
+	[
+		"a header without a value",
+		{ openapi: { spec: "x", specHeaders: [{ name: "a" }] } },
+		/each a string/u,
+	],
+	[
+		"matches on an OpenRPC header",
+		{ openrpc: { spec: "x", specHeaders: [{ name: "a", value: "b", matches: "**" }] } },
+		/sets `matches`, which only OpenAPI uses/u,
+	],
 ];
 
 for (const [name, config, message] of refused) {

@@ -5,12 +5,12 @@ import { join } from "node:path";
 import { compileGenerated } from "./compile.js";
 import { load } from "./generator/document.js";
 import { emitModule } from "./generator/emit.js";
-import { plan, PlanError, type Collision } from "./generator/plan.js";
+import { type Collision, type Plan, PlanError, plan } from "./generator/plan.js";
 import { emitSchema } from "./generator/schema.js";
 
 // Runs the whole generator over the largest documents anyone publishes, which
 // are too big to keep in the repository (Stripe is 6.4MB, GitHub 12.9MB), so
-// this fetches them. `npm test` covers the two small ones that are checked in.
+// this fetches them. `bun run test` covers the two small ones that are checked in.
 //
 // Both failures worth having so far came from documents like these rather than
 // from the fixtures: rejecting Stripe outright over 618 schema nits, and
@@ -43,7 +43,10 @@ function say(line: string): void {
  */
 function placeholders(collisions: readonly Collision[]): Record<string, string> {
 	return Object.fromEntries(
-		collisions.map((collision, index) => [collision.signature, `${collision.wanted}${index + 2}`])
+		collisions.map((collision, index) => [
+			collision.signature,
+			`${collision.wanted}${index + 2}`,
+		]),
 	);
 }
 
@@ -63,7 +66,7 @@ async function check(document: Document): Promise<boolean> {
 
 		const { model, bundled } = await load(path);
 		let names: Record<string, string> = {};
-		let planned;
+		let planned: Plan;
 
 		try {
 			planned = plan(model);
@@ -86,7 +89,7 @@ async function check(document: Document): Promise<boolean> {
 
 		say(
 			`${document.name}: ${endpoints} endpoints, ${planned.modules.length} modules, ` +
-				`${Object.keys(names).length} names to settle, ${seconds}s`
+				`${Object.keys(names).length} names to settle, ${seconds}s`,
 		);
 		if (!compiled.ok) {
 			say(compiled.errors.split("\n").slice(0, 20).join("\n"));

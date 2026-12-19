@@ -48,15 +48,15 @@ test("the convention table maps methods and paths to function names", () => {
 test("a nested item folds its parent in and keeps both singular", () => {
 	assert.equal(
 		functionName(endpoint("GET /users/{user_id}/sessions/{session_id}")),
-		"getUserSession"
+		"getUserSession",
 	);
 	assert.equal(
 		functionName(endpoint("DELETE /users/{user_id}/sessions/{session_id}")),
-		"deleteUserSession"
+		"deleteUserSession",
 	);
 	assert.equal(
 		functionName(endpoint("POST /users/{user_id}/sessions/{session_id}/revoke")),
-		"revokeUserSession"
+		"revokeUserSession",
 	);
 });
 
@@ -89,29 +89,29 @@ test("a path the document has items under is a collection, whatever its noun rea
 	assert.equal(functionName(endpoint("GET /codes_of_conduct")), "getCodesOfConduct");
 	assert.equal(
 		functionName(endpoint("GET /codes_of_conduct"), { hasItems: true }),
-		"listCodesOfConduct"
+		"listCodesOfConduct",
 	);
 });
 
 test("a collection keeps the API's own word instead of an invented plural", () => {
 	assert.equal(
 		functionName(endpoint("GET /balance/history"), { hasItems: true }),
-		"listBalanceHistory"
+		"listBalanceHistory",
 	);
 });
 
 test("a parameter that only qualifies an item joins the name", () => {
 	assert.equal(
 		functionName(endpoint("GET /gists/{gist_id}/{sha}"), { qualifier: "sha" }),
-		"getGistBySha"
+		"getGistBySha",
 	);
 	assert.equal(
 		functionName(endpoint("GET /apps/{app_slug}"), { qualifier: "app_slug" }),
-		"getAppBySlug"
+		"getAppBySlug",
 	);
 	assert.equal(
 		functionName(endpoint("GET /accounts/{account}"), { qualifier: "account" }),
-		"getAccountById"
+		"getAccountById",
 	);
 });
 

@@ -36,15 +36,21 @@ if git rev-parse "$tag" >/dev/null 2>&1; then
 	exit 1
 fi
 
-# This script owns the commit and tag, so npm must not create its own.
-npm version "$version" --no-git-tag-version --allow-same-version >/dev/null
+echo "Preparing $tag..."
 
-npx git-cliff --config cliff.toml --tag "$tag" --output CHANGELOG.md
+# This script owns the commit and tag, so bun must not create its own.
+bun pm version "$version" --no-git-tag-version --allow-same-version >/dev/null
 
-git add -A
+bunx git-cliff --config cliff.toml --tag "$tag" --output CHANGELOG.md
+
+git add package.json CHANGELOG.md
+if [ -f bun.lock ]; then
+	git add bun.lock
+fi
 git commit -m "chore(release): prepare for $tag"
 
-# Build the tag message from the unreleased section of the changelog.
+# The release commit itself is skipped by the cliff.toml commit parsers, so
+# --unreleased yields exactly the commits going into this tag.
 export GIT_CLIFF_TEMPLATE="\
 	{% for group, commits in commits | group_by(attribute=\"group\") %}
 	{{ group | upper_first }}\
@@ -52,7 +58,11 @@ export GIT_CLIFF_TEMPLATE="\
 		- {% if commit.breaking %}(breaking) {% endif %}{{ commit.message | upper_first }} ({{ commit.id | truncate(length=7, end=\"\") }})\
 	{% endfor %}
 	{% endfor %}"
-changelog="$(npx git-cliff --config cliff.toml --unreleased --strip all)"
+changelog="$(bunx git-cliff --config cliff.toml --unreleased --strip all)"
 git tag -a "$tag" -m "Release $tag" -m "$changelog"
 
 echo "Tagged $tag. Push with: git push && git push --tags"
+# The template ships publish.yml commented out, so look for a live trigger.
+if grep -qs '^on:' .github/workflows/publish.yml; then
+	echo "Then stage it: gh workflow run publish.yml -f tag=$tag, and approve on npmjs.com with 2FA"
+fi

@@ -14,7 +14,7 @@
         "@commitlint/cli": "^21.3.0",
         "@commitlint/config-conventional": "^21.3.0",
         "@connectrpc/connect": "^2.4.2",
-        "@connectrpc/connect-node": "^2.4.1",
+        "@connectrpc/connect-node": "^2.4.2",
         "@redocly/openapi-core": "^1.34.25",
         "@types/node": "^26.6.12",
         "@types/pluralize": "^0.0.33",
@@ -119,7 +119,7 @@
 
     "@connectrpc/connect": ["@connectrpc/connect@2.4.2", "", { "peerDependencies": { "@bufbuild/protobuf": "^2.7.0" } }, "sha512-ohZcxVOCxUsBfb7j6odZFsJivykWRkqCQLv76tOlBp+3ni35SRiIqLcFZoUjB1NmzHLzuYNE5lzx5Q2Jg0QEqg=="],
 
-    "@connectrpc/connect-node": ["@connectrpc/connect-node@2.4.1", "", { "peerDependencies": { "@bufbuild/protobuf": "^2.7.0", "@connectrpc/connect": "2.4.1" } }, "sha512-5fq5fnDwO/MK5geNMqPm3pGw3Ayumz6mBqkucqAhSV9rxC2ZMvQOXLLl3jRAikGW3juZl3HV2ll1UXCaTRklWA=="],
+    "@connectrpc/connect-node": ["@connectrpc/connect-node@2.4.2", "", { "peerDependencies": { "@bufbuild/protobuf": "^2.7.0", "@connectrpc/connect": "2.4.2" } }, "sha512-8ZTsZQC19CuwoG/lLDtfmTU/xKq1aZ+KCA4zcI022A7id8e2TAaSFFEWUA7Y3UpYN0uDEVcnVf0+UwKtHE5oow=="],
 
     "@conventional-changelog/git-client": ["@conventional-changelog/git-client@3.2.0", "", { "dependencies": { "@simple-libs/child-process-utils": "^2.0.0", "@simple-libs/stream-utils": "^2.0.0", "verkit": "^0.5.0" }, "peerDependencies": { "conventional-commits-filter": "^6.0.1", "conventional-commits-parser": "^7.1.3" }, "optionalPeers": ["conventional-commits-filter", "conventional-commits-parser"] }, "sha512-sD/E0vzpkoDz/dqM1Hhv0ihC4KBw6RXjefeO8SG1XrX+wGkMxe1pKeedkKDPCtr2JjuhbuS9aJNgOvnT8hbeBw=="],
 

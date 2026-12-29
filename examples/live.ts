@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
+import { TSC } from "../tools/compile.js";
 import { load } from "../tools/generator/document.js";
 import { emitModule } from "../tools/generator/emit.js";
 import { generateProtos } from "../tools/generator/grpc.js";
@@ -106,8 +106,7 @@ await writeFile(
 );
 say("generated into examples/.generated/");
 
-const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
-const compiled = spawnSync(process.execPath, [tsc, "--project", out], { encoding: "utf8" });
+const compiled = spawnSync(process.execPath, [TSC, "--project", out], { encoding: "utf8" });
 if (compiled.status !== 0) {
 	say(compiled.stdout.trim());
 	process.exit(1);

@@ -18,6 +18,16 @@ const root = dirname(import.meta.dirname);
  */
 const SCHEMAS = new Set(["schema.ts", "rpc-schema.ts"]);
 
+/**
+ * The TypeScript 7 compiler, resolved through its package. `typescript` itself is
+ * the 6.0 compatibility package, whose only binary is `tsc6`.
+ */
+export const TSC = join(
+	dirname(createRequire(import.meta.url).resolve("typescript7/package.json")),
+	"bin",
+	"tsc",
+);
+
 export interface Compilation {
 	readonly ok: boolean;
 
@@ -83,12 +93,7 @@ export async function compileGenerated(files: ReadonlyMap<string, string>): Prom
 			"utf8",
 		);
 
-		const tsc = join(
-			dirname(createRequire(import.meta.url).resolve("typescript7/package.json")),
-			"bin",
-			"tsc",
-		);
-		const compiled = spawnSync(process.execPath, [tsc, "--project", directory], {
+		const compiled = spawnSync(process.execPath, [TSC, "--project", directory], {
 			encoding: "utf8",
 			maxBuffer: 64 * 1024 * 1024,
 		});
